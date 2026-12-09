@@ -9,8 +9,10 @@ Serves the 3-Tier Clinical Workflow:
 
 import os
 import io
+import html
 import json
 import base64
+import threading
 import numpy as np
 from PIL import Image
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, status, Request
@@ -30,7 +32,7 @@ if BACKEND_DIR not in sys.path:
 
 # Import database and deep learning engine
 from app import db
-from app.dr_engine import analyze_retinal_fundus, analyze_retinal_fundus_multimodal
+from app.dr_engine import DR_GRADES, analyze_retinal_fundus, analyze_retinal_fundus_multimodal
 
 # Paths
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -49,7 +51,7 @@ allowed_origins = [o.strip() for o in cors_origins_env.split(",") if o.strip()] 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
-    allow_credentials=True,
+    allow_credentials=(allowed_origins != ["*"]),
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -61,27 +63,37 @@ risk_model = None
 shap_explainer = None
 feature_columns = []
 _model_load_attempted = False
+_model_load_lock = threading.Lock()
 
 def load_asha_risk_model():
     global risk_model, shap_explainer, feature_columns, _model_load_attempted
     if _model_load_attempted:
         return risk_model, shap_explainer, feature_columns
-    _model_load_attempted = True
-    try:
-        risk_model_path = os.path.join(MODEL_DIR, "risk_model.joblib")
-        shap_path = os.path.join(MODEL_DIR, "shap_explainer.joblib")
-        feat_path = os.path.join(MODEL_DIR, "feature_columns.json")
-        
-        if os.path.exists(risk_model_path) and os.path.exists(shap_path):
-            risk_model = joblib.load(risk_model_path)
-            shap_explainer = joblib.load(shap_path)
-            if os.path.exists(feat_path):
-                with open(feat_path, 'r') as f:
-                    feature_columns = json.load(f)
-            print("[VisionXAI] Genuine Trained XGBoost Risk Model & TreeSHAP Explainer loaded successfully!")
-    except Exception as e:
-        print(f"[VisionXAI] Risk model loading notice ({e}) — using calibrated clinical fallback.")
+    with _model_load_lock:
+        if _model_load_attempted:
+            return risk_model, shap_explainer, feature_columns
+        try:
+            risk_model_path = os.path.join(MODEL_DIR, "risk_model.joblib")
+            shap_path = os.path.join(MODEL_DIR, "shap_explainer.joblib")
+            feat_path = os.path.join(MODEL_DIR, "feature_columns.json")
+            
+            if os.path.exists(risk_model_path) and os.path.exists(shap_path):
+                risk_model = joblib.load(risk_model_path)
+                shap_explainer = joblib.load(shap_path)
+                if os.path.exists(feat_path):
+                    with open(feat_path, 'r') as f:
+                        feature_columns = json.load(f)
+                print("[VisionXAI] Genuine Trained XGBoost Risk Model & TreeSHAP Explainer loaded successfully!")
+        except Exception as e:
+            print(f"[VisionXAI] Risk model loading notice ({e}) — using calibrated clinical fallback.")
+        _model_load_attempted = True
     return risk_model, shap_explainer, feature_columns
+
+
+@app.on_event("startup")
+def warm_up_models():
+    """Pre-warm XGBoost + TreeSHAP in a background thread so /api/health stays instant."""
+    threading.Thread(target=load_asha_risk_model, daemon=True).start()
 
 # -----------------------------------------------------------------------------
 # PYDANTIC SCHEMAS
@@ -107,10 +119,10 @@ class RiskPredictionResponse(BaseModel):
     requires_hospital_visit: bool
 
 class RegisterPatientRequest(BaseModel):
-    name: str
-    age: int
-    gender: str
-    mobile: str
+    name: str = Field(..., min_length=1, max_length=200)
+    age: int = Field(..., ge=1, le=120)
+    gender: str = Field(..., min_length=1, max_length=32)
+    mobile: str = Field(..., min_length=6, max_length=32)
     state: Optional[str] = "Maharashtra"
     district: Optional[str] = "Satara"
     taluka: Optional[str] = "Khandala"
@@ -572,6 +584,7 @@ async def upload_fundus_scan(
         "urgency": ai_result.get("urgency", ""),
         "clinical_action": ai_result.get("clinical_action", ""),
         "findings": ai_result["findings"],
+        "xai_regions": ai_result.get("xai_regions", []),
         "model_engine": ai_result.get("model_engine", ""),
         "uploaded_by": nurse_name
     }
@@ -763,13 +776,14 @@ def delete_patient_record(patient_id: str):
 def view_patient_report_html(patient_id: str, request: Request):
     patient = db.get_patient(patient_id)
     if not patient:
+        safe_pid = html.escape(patient_id)
         return HTMLResponse(
             status_code=404,
             content=f"""<!DOCTYPE html><html><head><title>Report Not Found</title>
             <style>body {{ font-family: sans-serif; background: #082733; color: white; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }}
             .card {{ background: #073B4C; padding: 2rem; border-radius: 1rem; border: 1px solid #0F5E78; text-align: center; max-width: 400px; }}
             h2 {{ color: #EF476F; }}
-            </style></head><body><div class="card"><h2>Report Not Found</h2><p>Patient record <code>{patient_id}</code> was not found.</p></div></body></html>"""
+            </style></head><body><div class="card"><h2>Report Not Found</h2><p>Patient record <code>{safe_pid}</code> was not found.</p></div></body></html>"""
         )
 
     vitals = patient.get("vitals") or {}
@@ -777,26 +791,44 @@ def view_patient_report_html(patient_id: str, request: Request):
     fundus = patient.get("fundusImaging") or {}
     doc_report = patient.get("doctorReport") or {}
 
-    # Extract dynamic doctor details
-    raw_doc_name = doc_report.get("doctor_name") or doc_report.get("reviewedByDoctor") or "Dr. Vivek Gayakwad, MS"
+    # Extract dynamic doctor details (XSS-safe escaped)
+    raw_doc_name = str(doc_report.get("doctor_name") or doc_report.get("reviewedByDoctor") or "Dr. Vivek Gayakwad, MS")
     if "Arvind" in raw_doc_name:
         raw_doc_name = "Dr. Vivek Gayakwad, MS"
     if "(" in raw_doc_name and ")" in raw_doc_name:
-        doc_display_name = raw_doc_name.split("(")[0].strip()
-        doc_license = raw_doc_name.split("(")[1].split(")")[0].strip()
+        doc_display_name = html.escape(raw_doc_name.split("(")[0].strip())
+        doc_license = html.escape(raw_doc_name.split("(")[1].split(")")[0].strip())
     else:
-        doc_display_name = raw_doc_name
-        doc_license = doc_report.get("doctor_license") or "MCI-REG-44912"
-    doc_hospital = patient.get("hospital_name") or doc_report.get("doctor_hospital") or "District Tele-Ophthalmology Hospital"
+        doc_display_name = html.escape(raw_doc_name)
+        doc_license = html.escape(str(doc_report.get("doctor_license") or "MCI-REG-44912"))
+    doc_hospital = html.escape(str(patient.get("hospital_name") or doc_report.get("doctor_hospital") or "District Tele-Ophthalmology Hospital"))
+
+    safe_patient_id = html.escape(str(patient.get('id', patient_id)))
+    safe_patient_name = html.escape(str(patient.get('name', '')))
+    safe_patient_age = html.escape(str(patient.get('age', '')))
+    safe_patient_gender = html.escape(str(patient.get('gender', '')))
+    safe_patient_mobile = html.escape(str(patient.get('mobile', '')))
+    safe_patient_village = html.escape(str(patient.get('village', '')))
+    safe_created_at = html.escape(str(patient.get('created_at', '')[:10]))
+    safe_hba1c = html.escape(str(vitals.get('hba1c', 'N/A')))
+    safe_bp = html.escape(str(vitals.get('bloodPressure', 'N/A')))
+    safe_duration = html.escape(str(vitals.get('bloodSugarYears', 0)))
+    safe_risk_level = html.escape(str(asha_risk.get('risk_level') or asha_risk.get('riskCategory') or 'Low'))
+    safe_risk_score = html.escape(str(asha_risk.get('risk_score') or asha_risk.get('score') or 10))
+    safe_dr_pct = html.escape(str(fundus.get('dr_percentage', 0)))
+    safe_dr_stage = html.escape(str(fundus.get('dr_severity') or fundus.get('stage') or 'Awaiting Fundus'))
+    safe_diagnosis = html.escape(str(doc_report.get('diagnosis') or 'Diabetic Retinopathy Screening Review'))
+    safe_health_status = html.escape(str(doc_report.get('health_status') or 'Laser Advised'))
+    safe_followup = html.escape(str(doc_report.get('follow_up_date') or 'Within 30 Days'))
 
     # Generate real scannable QR Code URL (resolves to public deployed domain even on localhost)
     host_header = request.headers.get("host", "localhost:8000")
     if "localhost" in host_header or "127.0.0.1" in host_header:
         public_base = os.environ.get("PUBLIC_URL", "https://visionxai.onrender.com").rstrip("/")
-        live_report_url = f"{public_base}/?report={patient_id}"
+        live_report_url = f"{public_base}/?report={safe_patient_id}"
     else:
         scheme = "https" if request.headers.get("x-forwarded-proto") == "https" or not ("localhost" in host_header or "127.0.0.1" in host_header) else "http"
-        live_report_url = f"{scheme}://{host_header}/?report={patient_id}"
+        live_report_url = f"{scheme}://{html.escape(host_header)}/?report={safe_patient_id}"
     qr_code_url = f"https://api.qrserver.com/v1/create-qr-code/?size=160x160&data={live_report_url}"
     
     rx_items = ""
@@ -804,18 +836,19 @@ def view_patient_report_html(patient_id: str, request: Request):
     if isinstance(rx_list, str):
         rx_list = [r.strip() for r in rx_list.split(";") if r.strip()]
     for i, rx in enumerate(rx_list or ["Strict glycemic control and follow-up dilated fundus evaluation."]):
-        rx_items += f"<li style='margin-bottom: 6px;'><strong>{i+1}.</strong> {rx}</li>"
+        rx_items += f"<li style='margin-bottom: 6px;'><strong>{i+1}.</strong> {html.escape(str(rx))}</li>"
 
     fundus_section = ""
     if fundus.get("imageUrl") or fundus.get("image_url"):
-        img_src = fundus.get("imageUrl") or fundus.get("image_url")
+        img_src = html.escape(str(fundus.get("imageUrl") or fundus.get("image_url")), quote=True)
+        fundus_nurse = html.escape(str(fundus.get('uploaded_by') or fundus.get('capturedByNurse') or 'Clinic Nurse'))
         fundus_section = f"""
         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin: 16px 0; display: flex; gap: 16px; align-items: center;">
             <img src="{img_src}" alt="Retina Scan" style="width: 120px; height: 120px; object-fit: cover; border-radius: 8px; border: 1px solid #cbd5e1;" />
             <div>
                 <h4 style="margin: 0 0 6px; color: #073B4C; font-size: 14px;">Retinal Fundus Optical AI Findings</h4>
-                <p style="margin: 0 0 4px; font-size: 13px; color: #334155;"><strong>ETDRS Stage:</strong> {fundus.get('dr_severity') or fundus.get('stage') or 'Imaged'}</p>
-                <p style="margin: 0; font-size: 12px; color: #64748b;">Technician: {fundus.get('uploaded_by') or fundus.get('capturedByNurse') or 'Clinic Nurse'}</p>
+                <p style="margin: 0 0 4px; font-size: 13px; color: #334155;"><strong>ETDRS Stage:</strong> {safe_dr_stage}</p>
+                <p style="margin: 0; font-size: 12px; color: #64748b;">Technician: {fundus_nurse}</p>
             </div>
         </div>
         """
@@ -825,7 +858,7 @@ def view_patient_report_html(patient_id: str, request: Request):
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VisionXAI Medical Report - {patient.get('name')}</title>
+<title>VisionXAI Medical Report - {safe_patient_name}</title>
 <style>
   body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #082733; color: #073B4C; margin: 0; padding: 20px; }}
   .container {{ max-width: 800px; margin: 0 auto; background: white; border-radius: 16px; padding: 32px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3); }}
@@ -868,51 +901,51 @@ def view_patient_report_html(patient_id: str, request: Request):
       <p class="subtitle">Government Accredited Explainable AI Diabetic Retinopathy Screening Initiative</p>
     </div>
     <div style="text-align: right;">
-      <span class="badge">Report ID: {patient.get('id')}</span>
-      <p style="font-size: 11px; color: #64748b; margin: 4px 0 0;">Generated: {patient.get('created_at', '')[:10]}</p>
+      <span class="badge">Report ID: {safe_patient_id}</span>
+      <p style="font-size: 11px; color: #64748b; margin: 4px 0 0;">Generated: {safe_created_at}</p>
     </div>
   </div>
 
   <div class="grid">
     <div class="grid-item">
       <span>Patient Name</span>
-      <p>{patient.get('name')}</p>
+      <p>{safe_patient_name}</p>
     </div>
     <div class="grid-item">
       <span>Age / Gender</span>
-      <p>{patient.get('age')} Y / {patient.get('gender')}</p>
+      <p>{safe_patient_age} Y / {safe_patient_gender}</p>
     </div>
     <div class="grid-item">
       <span>Mobile Contact</span>
-      <p>{patient.get('mobile')}</p>
+      <p>{safe_patient_mobile}</p>
     </div>
     <div class="grid-item">
       <span>Village / Ward</span>
-      <p>{patient.get('village')}</p>
+      <p>{safe_patient_village}</p>
     </div>
   </div>
 
   <div class="trio">
     <div class="card">
       <h4>1. ASHA Field Survey</h4>
-      <p><strong>HbA1c:</strong> {vitals.get('hba1c', 'N/A')}%</p>
-      <p><strong>Blood Pressure:</strong> {vitals.get('bloodPressure', 'N/A')}</p>
-      <p><strong>Diabetes Duration:</strong> {vitals.get('bloodSugarYears', 0)} Yrs</p>
-      <p><strong>AI Risk:</strong> <span style="font-weight: bold; color: #073B4C;">{asha_risk.get('risk_level') or asha_risk.get('riskCategory') or 'Low'} ({asha_risk.get('risk_score') or asha_risk.get('score') or 10}%)</span></p>
+      <p><strong>HbA1c:</strong> {safe_hba1c}%</p>
+      <p><strong>Blood Pressure:</strong> {safe_bp}</p>
+      <p><strong>Diabetes Duration:</strong> {safe_duration} Yrs</p>
+      <p><strong>AI Risk:</strong> <span style="font-weight: bold; color: #073B4C;">{safe_risk_level} ({safe_risk_score}%)</span></p>
     </div>
 
     <div class="card">
       <h4>2. Retinal AI Analysis</h4>
-      <p><strong>DR Probability:</strong> <span style="font-weight: bold; color: #073B4C;">{fundus.get('dr_percentage', 0)}%</span></p>
-      <p><strong>Grade:</strong> {fundus.get('dr_severity') or fundus.get('stage') or 'Awaiting Fundus'}</p>
+      <p><strong>DR Probability:</strong> <span style="font-weight: bold; color: #073B4C;">{safe_dr_pct}%</span></p>
+      <p><strong>Grade:</strong> {safe_dr_stage}</p>
       <p><strong>XAI Verification:</strong> Microvascular Checked</p>
     </div>
 
     <div class="card" style="border-color: #073B4C; background: #f0fdfa;">
       <h4>3. Doctor Diagnosis</h4>
-      <p style="font-weight: bold; color: #073B4C;">{doc_report.get('diagnosis') or 'Diabetic Retinopathy Screening Review'}</p>
-      <p><strong>Status:</strong> {doc_report.get('health_status') or 'Laser Advised'}</p>
-      <p><strong>Follow-up:</strong> {doc_report.get('follow_up_date') or 'Within 30 Days'}</p>
+      <p style="font-weight: bold; color: #073B4C;">{safe_diagnosis}</p>
+      <p><strong>Status:</strong> {safe_health_status}</p>
+      <p><strong>Follow-up:</strong> {safe_followup}</p>
     </div>
   </div>
 
@@ -931,7 +964,7 @@ def view_patient_report_html(patient_id: str, request: Request):
       <div style="font-size: 11px; color: #64748b;">
         <p style="margin: 0; font-weight: bold; color: #073B4C;">Digitally Verified Tele-Health Dossier</p>
         <p style="margin: 2px 0 0;">Scan with camera or <a href="{live_report_url}" target="_blank" style="color: #073B4C; font-weight: bold; text-decoration: underline;">Open Live Web Report</a></p>
-        <p style="margin: 2px 0 0; font-family: monospace; font-size: 10px;">ID: {patient.get('id')}</p>
+        <p style="margin: 2px 0 0; font-family: monospace; font-size: 10px;">ID: {safe_patient_id}</p>
       </div>
     </div>
     <div style="text-align: right;">
@@ -950,7 +983,7 @@ function downloadReport() {{
   const blob = new Blob([html], {{ type: 'text/html;charset=utf-8' }});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'VisionXAI_Medical_Report_{patient.get('id')}.html';
+  a.download = 'VisionXAI_Medical_Report_{safe_patient_id}.html';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -982,8 +1015,9 @@ if os.path.isdir(DIST_DIR) and os.path.isfile(os.path.join(DIST_DIR, "index.html
         ):
             raise HTTPException(status_code=404, detail="Endpoint not found")
 
-        target_file = os.path.join(DIST_DIR, full_path)
-        if full_path and os.path.isfile(target_file):
+        real_dist = os.path.realpath(DIST_DIR)
+        target_file = os.path.realpath(os.path.join(DIST_DIR, full_path))
+        if full_path and target_file.startswith(real_dist + os.sep) and os.path.isfile(target_file):
             return FileResponse(target_file)
 
         return FileResponse(os.path.join(DIST_DIR, "index.html"))

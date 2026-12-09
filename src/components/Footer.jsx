@@ -66,14 +66,14 @@ export function Footer({ setActiveSection }) {
 
           {/* Col 3: Explainability Tech */}
           <div className="space-y-2.5">
-            <p className="text-xs font-bold uppercase tracking-wider text-white">Explainable AI</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-white">{t('footerExplainableAi')}</p>
             <ul className="space-y-1.5 text-xs">
               <li>
                 <button 
                   onClick={() => setActiveSection('xai')} 
                   className="hover:text-[#FFD166] transition-colors"
                 >
-                  Grad-CAM Retinal Saliency Maps
+                  {t('footerGradCamLink')}
                 </button>
               </li>
               <li>
@@ -81,25 +81,25 @@ export function Footer({ setActiveSection }) {
                   onClick={() => setActiveSection('xai')} 
                   className="hover:text-[#FFD166] transition-colors"
                 >
-                  SHAP Factor Attribution Engine
+                  {t('footerShapLink')}
                 </button>
               </li>
               <li>
-                <span className="text-[#CFE2E8]/80">WHO & CDC Retinopathy Guidelines</span>
+                <span className="text-[#CFE2E8]/80">{t('footerGuidelines')}</span>
               </li>
             </ul>
           </div>
 
           {/* Col 4: Clinical Governance */}
           <div className="space-y-2.5">
-            <p className="text-xs font-bold uppercase tracking-wider text-white">Clinical Protocol</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-white">{t('footerClinicalProtocol')}</p>
             <div className="p-3.5 rounded-2xl bg-[#073B4C] border border-[#0F5E78] text-white space-y-1.5 shadow-sm">
               <div className="flex items-center gap-1.5 text-[11px] text-[#FFD166] font-semibold">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#0B6B3A]" />
-                <span className="text-white">Diagnostic Support</span>
+                <span className="text-white">{t('footerDiagnosticSupport')}</span>
               </div>
               <p className="text-[10px] text-[#CFE2E8] leading-normal">
-                VisionXAI is an Explainable AI clinical decision support system for screening verification.
+                {t('footerDisclaimer')}
               </p>
             </div>
           </div>
@@ -110,9 +110,9 @@ export function Footer({ setActiveSection }) {
         <div className="pt-6 border-t border-[#0F5E78]/20 dark:border-[#0F5E78]/50 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-[#CFE2E8]">
           <p>© 2026 VisionXAI. {t('tagline')}.</p>
           <div className="flex items-center gap-3">
-            <span>HIPAA Compliant</span>
+            <span>{t('footerHipaa')}</span>
             <span>•</span>
-            <span>Tele-Health Standard</span>
+            <span>{t('footerTeleHealth')}</span>
             <span>•</span>
             <span className="text-[#FFD166] font-mono font-bold">v2.4 Production</span>
           </div>

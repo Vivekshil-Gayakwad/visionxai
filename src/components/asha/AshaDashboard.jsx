@@ -78,7 +78,7 @@ export function AshaDashboard({ selectedPatient, setSelectedPatient, onSwitchToR
             </div>
           </div>
           <p className="text-2xl font-black text-white dark:text-white">{analytics.total}</p>
-          <p className="text-[10px] text-[#CFE2E8]">Community Registrations</p>
+          <p className="text-[10px] text-[#CFE2E8]">{t('communityRegistrations')}</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-[#073B4C] text-white border border-rose-300 dark:border-rose-900/50 shadow-sm space-y-1">
@@ -89,7 +89,7 @@ export function AshaDashboard({ selectedPatient, setSelectedPatient, onSwitchToR
             </div>
           </div>
           <p className="text-2xl font-black text-rose-400">{analytics.highRisk}</p>
-          <p className="text-[10px] text-rose-300">Urgent Referral</p>
+          <p className="text-[10px] text-rose-300">{t('urgentReferral')}</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-[#073B4C] text-white border border-amber-300 dark:border-amber-900/50 shadow-sm space-y-1">
@@ -100,7 +100,7 @@ export function AshaDashboard({ selectedPatient, setSelectedPatient, onSwitchToR
             </div>
           </div>
           <p className="text-2xl font-black text-amber-400">{analytics.moderateRisk}</p>
-          <p className="text-[10px] text-amber-300">Priority Follow-up</p>
+          <p className="text-[10px] text-amber-300">{t('priorityFollowup')}</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-[#073B4C] text-white border border-[#0F5E78] shadow-sm space-y-1">
@@ -111,7 +111,7 @@ export function AshaDashboard({ selectedPatient, setSelectedPatient, onSwitchToR
             </div>
           </div>
           <p className="text-2xl font-black text-emerald-400">{analytics.referred}</p>
-          <p className="text-[10px] text-emerald-300">Linked to Hospital</p>
+          <p className="text-[10px] text-emerald-300">{t('linkedToHospital')}</p>
         </div>
 
       </div>
@@ -135,7 +135,7 @@ export function AshaDashboard({ selectedPatient, setSelectedPatient, onSwitchToR
         <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto">
           <span className="text-xs font-semibold text-[#CFE2E8] flex items-center gap-1 shrink-0">
             <Filter className="w-3.5 h-3.5" />
-            Risk:
+            {t('riskFilterLabel')}
           </span>
           {['All', 'High', 'Moderate', 'Low'].map((r) => (
             <button
@@ -147,7 +147,7 @@ export function AshaDashboard({ selectedPatient, setSelectedPatient, onSwitchToR
                   : 'bg-[#052631] text-[#CFE2E8] dark:text-[#CFE2E8] hover:text-white border border-[#0F5E78]'
               }`}
             >
-              {r === 'All' ? 'All' : r === 'High' ? t('highRisk') : r === 'Moderate' ? t('moderateRisk') : t('lowRisk')}
+              {r === 'All' ? t('allFilter') : r === 'High' ? t('highRisk') : r === 'Moderate' ? t('moderateRisk') : t('lowRisk')}
             </button>
           ))}
 
@@ -178,12 +178,12 @@ export function AshaDashboard({ selectedPatient, setSelectedPatient, onSwitchToR
           <table className="w-full text-left text-xs">
             <thead className="bg-[#052631] border-b border-[#0F5E78] text-white dark:text-white uppercase tracking-wider font-bold">
               <tr>
-                <th className="py-3 px-3.5">Patient Profile</th>
-                <th className="py-3 px-3.5">Vitals & Glycemia</th>
-                <th className="py-3 px-3.5">AI Risk Stratification</th>
-                <th className="py-3 px-3.5">Referral / Appointment</th>
-                <th className="py-3 px-3.5">Workflow Status</th>
-                <th className="py-3 px-3.5 text-right">Actions</th>
+                <th className="py-3 px-3.5">{t('colPatientProfile')}</th>
+                <th className="py-3 px-3.5">{t('colVitalsGlycemia')}</th>
+                <th className="py-3 px-3.5">{t('colAiRiskStratification')}</th>
+                <th className="py-3 px-3.5">{t('colReferralAppointment')}</th>
+                <th className="py-3 px-3.5">{t('colWorkflowStatus')}</th>
+                <th className="py-3 px-3.5 text-right">{t('colActions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#0F5E78]/30 dark:divide-[#0F5E78] text-[#CFE2E8]">

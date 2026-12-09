@@ -32,115 +32,115 @@ export function Hero({ setActiveSection, initialSlide = 0, onSlideChange }) {
   const slides = [
     {
       id: 'home',
-      tabLabel: '1. Home & Overview',
+      tabLabel: t('heroSlide1Tab'),
       bgImage: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=2000&q=80',
-      tag: 'VisionXAI • Tele-Ophthalmology Initiative',
-      title: 'Explainable AI for Early Diabetic Retinopathy Detection',
-      subtitle: 'Preserving sight across rural Maharashtra through community health empowerment and transparent artificial intelligence.',
-      quote: 'Preserving vision, empowering community healthcare, and making artificial intelligence explainable, transparent, and clinically actionable for every citizen.',
-      quoteAuthor: 'VisionXAI Clinical Mission',
+      tag: t('heroSlide1Tag'),
+      title: t('heroSlide1Title'),
+      subtitle: t('heroSlide1Subtitle'),
+      quote: t('heroQuote'),
+      quoteAuthor: t('heroQuoteAuthor'),
       boxes: [
         {
-          title: 'Rural Healthcare Need',
-          desc: 'Over 77 million diabetic patients in India face silent vision loss due to a shortage of rural ophthalmologists.',
+          title: t('heroBox1Title'),
+          desc: t('heroBox1Desc'),
           icon: Activity
         },
         {
-          title: 'Community Screening',
-          desc: 'Enabling frontline ASHA workers and hospital nurses to conduct rapid AI-assisted eye triage in remote villages.',
+          title: t('heroBox2Title'),
+          desc: t('heroBox2Desc'),
           icon: UserCheck
         },
         {
-          title: 'Explainable Decision Support',
-          desc: 'Replacing black-box models with visual Grad-CAM saliency maps and SHAP feature attributions that doctors can verify.',
+          title: t('heroBox3Title'),
+          desc: t('heroBox3Desc'),
           icon: BrainCircuit
         }
       ],
       primaryBtn: {
-        text: 'Explore 3-Tier Workflow',
+        text: t('exploreWorkflowBtn'),
         action: () => goToSlide(1)
       }
     },
     {
       id: 'workflow',
-      tabLabel: '2. 3-Tier Workflow',
+      tabLabel: t('heroSlide2Tab'),
       bgImage: 'https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&w=2000&q=80',
-      tag: 'Continuity of Care • 3-Tier Architecture',
-      title: 'The 3-Tier Healthcare Continuum',
-      subtitle: 'Seamlessly connecting rural door-to-door community survey, hospital fundus imaging, and specialist vitreo-retinal review.',
+      tag: t('heroSlide2Tag'),
+      title: t('heroSlide2Title'),
+      subtitle: t('heroSlide2Subtitle'),
       quote: null,
       boxes: [
         {
-          tier: 'Tier 1',
-          role: 'ASHA Health Worker',
-          title: 'Community Risk Survey',
-          desc: 'Door-to-door surveys recording HbA1c, blood pressure, diabetes duration, and ocular symptoms. Trained AI scores clinical risk and books hospital appointments based on live seat quotas.',
+          tier: t('tier1'),
+          role: t('heroTier1Role'),
+          title: t('heroTier1Title'),
+          desc: t('heroTier1Desc'),
           icon: UserCheck,
-          btnText: 'ASHA Portal',
+          btnText: t('heroTier1Btn'),
           portal: 'asha'
         },
         {
-          tier: 'Tier 2',
-          role: 'Ophthalmic Nurse',
-          title: 'Digital Retinal Imaging',
-          desc: 'Hospital triage triage with non-mydriatic fundus cameras. Deep learning models evaluate microvascular lesions, determining Diabetic Retinopathy severity (Stages 0-4) with Grad-CAM heatmaps.',
+          tier: t('tier2'),
+          role: t('heroTier2Role'),
+          title: t('heroTier2Title'),
+          desc: t('heroTier2Desc'),
           icon: Building2,
-          btnText: 'Nurse Portal',
+          btnText: t('heroTier2Btn'),
           portal: 'nurse'
         },
         {
-          tier: 'Tier 3',
-          role: 'Vitreo-Retinal Specialist',
-          title: 'Tele-Care & Surveillance',
-          desc: 'Ophthalmologists verify fused vitals and Grad-CAM maps, prescribe treatments, dispatch reports via WhatsApp, and submit village-level epidemiological surveillance to the Government.',
+          tier: t('tier3'),
+          role: t('heroTier3Role'),
+          title: t('heroTier3Title'),
+          desc: t('heroTier3Desc'),
           icon: Stethoscope,
-          btnText: 'Doctor Portal',
+          btnText: t('heroTier3Btn'),
           portal: 'doctor'
         }
       ],
       primaryBtn: {
-        text: 'How Explainable AI Works',
+        text: t('howXaiBtn'),
         action: () => goToSlide(2)
       },
       secondaryBtn: {
-        text: 'Full Workflow Details',
+        text: t('fullWorkflowBtn'),
         action: () => setActiveSection('workflow')
       }
     },
     {
       id: 'xai',
-      tabLabel: '3. How XAI Works',
+      tabLabel: t('heroSlide3Tab'),
       bgImage: 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&w=2000&q=80',
-      tag: 'Transparent Machine Learning • Decision Trust',
-      title: 'How Explainable AI (XAI) Works',
-      subtitle: 'Opening the black box: Providing interpretable visual and tabular rationales for every clinical prediction.',
+      tag: t('heroSlide3Tag'),
+      title: t('heroSlide3Title'),
+      subtitle: t('heroSlide3Subtitle'),
       quote: null,
       boxes: [
         {
-          title: 'Grad-CAM Saliency Heatmaps',
-          desc: 'Gradient-weighted Class Activation Mapping highlights the exact pixel clusters (microaneurysms, hemorrhages, lipid exudates) that triggered the AI DR stage detection.',
+          title: t('heroXai1Title'),
+          desc: t('heroXai1Desc'),
           icon: Eye,
-          badge: 'Visual Explainability'
+          badge: t('heroXai1Badge')
         },
         {
-          title: 'TreeSHAP Risk Weights',
-          desc: 'SHapley Additive exPlanations quantify the exact mathematical contribution of each patient biomarker (HbA1c level, systolic BP, diabetes duration) to their overall risk score.',
+          title: t('heroXai2Title'),
+          desc: t('heroXai2Desc'),
           icon: Sliders,
-          badge: 'Biomarker Weights'
+          badge: t('heroXai2Badge')
         },
         {
-          title: 'Multimodal Fusion Synthesis',
-          desc: 'Combines Tier 1 systemic risk factors with Tier 2 fundus image features into a unified, medically consistent clinical assessment with actionable referral guidance.',
+          title: t('heroXai3Title'),
+          desc: t('heroXai3Desc'),
           icon: BrainCircuit,
-          badge: 'Clinical Fusion'
+          badge: t('heroXai3Badge')
         }
       ],
       primaryBtn: {
-        text: 'Try Interactive XAI Visualizer',
+        text: t('tryXaiVisualizerBtn'),
         action: () => setActiveSection('xai')
       },
       secondaryBtn: {
-        text: 'Back to Home Overview',
+        text: t('backHomeOverviewBtn'),
         action: () => goToSlide(0)
       }
     }
@@ -204,9 +204,9 @@ export function Hero({ setActiveSection, initialSlide = 0, onSlideChange }) {
         onClick={handlePrev}
         aria-label="Previous Section"
         title="Previous Section"
-        className="absolute left-1 sm:left-4 md:left-6 top-1/2 -translate-y-1/2 z-30 p-2 text-[#FFD166] hover:text-white hover:scale-125 active:scale-95 transition-all duration-200 cursor-pointer focus:outline-none"
+        className="absolute left-0.5 sm:left-4 md:left-6 top-1/2 -translate-y-1/2 z-30 p-1 sm:p-2 text-[#FFD166] hover:text-white hover:scale-125 active:scale-95 transition-all duration-200 cursor-pointer focus:outline-none"
       >
-        <ChevronLeft className="w-12 h-12 sm:w-16 sm:h-16 md:w-20 md:h-20 filter drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)] stroke-[2.2]" />
+        <ChevronLeft className="w-8 h-8 sm:w-14 sm:h-14 md:w-20 md:h-20 filter drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)] stroke-[2.2]" />
       </button>
 
       {/* LINELESS NAVIGATION ARROW: RIGHT */}
@@ -215,13 +215,13 @@ export function Hero({ setActiveSection, initialSlide = 0, onSlideChange }) {
         onClick={handleNext}
         aria-label="Next Section"
         title="Next Section"
-        className="absolute right-1 sm:right-4 md:right-6 top-1/2 -translate-y-1/2 z-30 p-2 text-[#FFD166] hover:text-white hover:scale-125 active:scale-95 transition-all duration-200 cursor-pointer focus:outline-none"
+        className="absolute right-0.5 sm:right-4 md:right-6 top-1/2 -translate-y-1/2 z-30 p-1 sm:p-2 text-[#FFD166] hover:text-white hover:scale-125 active:scale-95 transition-all duration-200 cursor-pointer focus:outline-none"
       >
-        <ChevronRight className="w-12 h-12 sm:w-16 sm:h-16 md:w-20 md:h-20 filter drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)] stroke-[2.2]" />
+        <ChevronRight className="w-8 h-8 sm:w-14 sm:h-14 md:w-20 md:h-20 filter drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)] stroke-[2.2]" />
       </button>
 
       {/* Slide Content Viewport */}
-      <div className="relative z-10 flex-1 flex flex-col justify-center px-8 sm:px-16 md:px-24 lg:px-32 max-w-6xl mx-auto py-8 w-full">
+      <div className="relative z-10 flex-1 flex flex-col justify-center px-11 sm:px-16 md:px-24 lg:px-32 max-w-6xl mx-auto py-8 w-full">
         
         <div key={active.id} className="space-y-5 text-left animate-in fade-in duration-300">
           

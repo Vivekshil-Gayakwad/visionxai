@@ -10,7 +10,6 @@ import {
   Download, 
   CheckCircle2, 
   Eye, 
-  Sliders, 
   Plus, 
   Trash2,
   ImageOff,
@@ -51,7 +50,6 @@ export function DoctorReportEditor({ patientId, onSelectPatientId, onOpenNotify,
   const [doctorHospitalName, setDoctorHospitalName] = useState(() => doctorHospital || 'District Tele-Ophthalmology Hospital');
 
   // Grad-CAM Canvas
-  const [heatmapOpacity, setHeatmapOpacity] = useState(0.7);
   const [showLesionBoxes, setShowLesionBoxes] = useState(true);
   const canvasRef = useRef(null);
 
@@ -116,11 +114,11 @@ export function DoctorReportEditor({ patientId, onSelectPatientId, onOpenNotify,
   useEffect(() => {
     if (canvasRef.current && currentPatient?.fundusImaging?.xaiRegions) {
       renderGradCamToCanvas(canvasRef.current, currentPatient.fundusImaging.xaiRegions, {
-        opacity: heatmapOpacity,
+        opacity: 0.7,
         showBoxes: showLesionBoxes
       });
     }
-  }, [currentPatient, heatmapOpacity, showLesionBoxes]);
+  }, [currentPatient, showLesionBoxes]);
 
   // Add prescription
   const handleAddPrescription = () => {
@@ -208,9 +206,9 @@ export function DoctorReportEditor({ patientId, onSelectPatientId, onOpenNotify,
       <div className="p-8 rounded-3xl bg-[#073B4C] border border-[#0F5E78] text-center space-y-4">
         <Building2 className="w-12 h-12 text-[#FFD166] mx-auto opacity-60" />
         <div className="space-y-1">
-          <h3 className="text-lg font-bold text-white">No Hospital Patients in Queue</h3>
+          <h3 className="text-lg font-bold text-white">{t('noHospitalPatientsQueue')}</h3>
           <p className="text-xs text-[#CFE2E8] leading-relaxed">
-            Strict hospital isolation active. Diagnostic reports for patients booked to <strong>{doctorHospital}</strong> will appear in your clinical review queue.
+            {t('strictHospitalIsolation')}: <strong>{doctorHospital}</strong>
           </p>
         </div>
       </div>
@@ -236,7 +234,7 @@ export function DoctorReportEditor({ patientId, onSelectPatientId, onOpenNotify,
           {doctorHospital && (
             <div className="px-3 py-2 rounded-xl text-xs font-bold border border-emerald-500/50 bg-emerald-950/40 text-emerald-300 flex items-center gap-1.5 shadow-sm">
               <Building2 className="w-3.5 h-3.5 text-[#FFD166]" />
-              <span className="hidden md:inline">Hospital:</span>
+              <span className="hidden md:inline">{t('hospitalLabel')}:</span>
               <span className="truncate max-w-[150px]">{doctorHospital}</span>
             </div>
           )}
@@ -248,7 +246,7 @@ export function DoctorReportEditor({ patientId, onSelectPatientId, onOpenNotify,
           >
             {displayPatients.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} ({p.id}) - {p.doctorReport ? '✓ Reviewed' : '⏳ Pending'}
+                {p.name} ({p.id}) - {p.doctorReport ? `✓ ${t('reviewedBadge')}` : `⏳ ${t('pendingBadge')}`}
               </option>
             ))}
           </select>
@@ -311,7 +309,7 @@ export function DoctorReportEditor({ patientId, onSelectPatientId, onOpenNotify,
             {currentPatient.ashaRiskAssessment && (
               <div className="p-3.5 rounded-2xl bg-[#052631] border border-[#0F5E78] text-xs space-y-1">
                 <div className="flex items-center justify-between text-[#CFE2E8]">
-                  <span>Tier 1 ASHA Screening Score:</span>
+                  <span>{t('tier1AshaScore')}</span>
                   <span className="font-bold text-white">{currentPatient.ashaRiskAssessment.score || 45}%</span>
                 </div>
                 <p className="text-[#CFE2E8] italic">
@@ -366,24 +364,7 @@ export function DoctorReportEditor({ patientId, onSelectPatientId, onOpenNotify,
                 </div>
 
                 {/* Controls Bar */}
-                <div className="p-3 rounded-2xl bg-[#052631] border border-[#0F5E78] flex items-center justify-between gap-4 text-xs">
-                  <div className="flex items-center gap-2 flex-1">
-                    <Sliders className="w-3.5 h-3.5 text-[#CFE2E8]" />
-                    <span className="text-[#CFE2E8] font-medium">{t('heatmapIntensity')}:</span>
-                    <input
-                      type="range"
-                      min="0.1"
-                      max="1"
-                      step="0.05"
-                      value={heatmapOpacity}
-                      onChange={(e) => setHeatmapOpacity(parseFloat(e.target.value))}
-                      className="flex-1 accent-[#FFD166] h-1.5 bg-[#073B4C] rounded-lg cursor-pointer"
-                    />
-                    <span className="font-mono text-[#FFD166] text-[11px] w-8">
-                      {Math.round(heatmapOpacity * 100)}%
-                    </span>
-                  </div>
-
+                <div className="p-3 rounded-2xl bg-[#052631] border border-[#0F5E78] flex items-center justify-end gap-4 text-xs">
                   <label className="flex items-center gap-1.5 text-[#CFE2E8] font-medium cursor-pointer">
                     <input
                       type="checkbox"
@@ -397,16 +378,16 @@ export function DoctorReportEditor({ patientId, onSelectPatientId, onOpenNotify,
 
                 {/* AI Summary */}
                 <div className="text-xs text-[#CFE2E8] space-y-1">
-                  <p><strong className="text-white">DR Probability:</strong> {currentPatient.fundusImaging.drPercentage || 68}%</p>
-                  <p><strong className="text-white">Optical Lesions:</strong> {currentPatient.fundusImaging.findingsSummary || 'Microaneurysms detected in macula.'}</p>
+                  <p><strong className="text-white">{t('drProbabilityLabel')}</strong> {currentPatient.fundusImaging.drPercentage || 68}%</p>
+                  <p><strong className="text-white">{t('opticalLesionsLabel')}</strong> {currentPatient.fundusImaging.findingsSummary || 'Microaneurysms detected in macula.'}</p>
                 </div>
 
               </div>
             ) : (
               <div className="py-12 text-center text-xs text-[#CFE2E8] space-y-2">
                 <Eye className="w-8 h-8 text-[#0F5E78] mx-auto opacity-50" />
-                <p>No retinal image uploaded by nurse yet.</p>
-                <p className="text-[11px] text-[#CFE2E8]/60">You can still record clinical impression and preliminary directives.</p>
+                <p>{t('noRetinalImageYet')}</p>
+                <p className="text-[11px] text-[#CFE2E8]/60">{t('recordPreliminaryNotes')}</p>
               </div>
             )}
 
@@ -426,7 +407,7 @@ export function DoctorReportEditor({ patientId, onSelectPatientId, onOpenNotify,
                   {t('clinicalDossierSignoff')}
                 </h3>
                 <p className="text-xs text-[#CFE2E8]">
-                  Final diagnosis and therapeutic plan issued to patient record
+                  {t('finalPlanIssued')}
                 </p>
               </div>
             </div>
@@ -539,18 +520,18 @@ export function DoctorReportEditor({ patientId, onSelectPatientId, onOpenNotify,
                   <div className="flex items-center gap-2">
                     <Stethoscope className="w-4 h-4 text-[#FFD166]" />
                     <span className="text-xs font-bold text-white uppercase tracking-wider">
-                      Doctor Identity & Digital Signature
+                      {t('doctorIdentitySignature')}
                     </span>
                   </div>
                   <span className="text-[10px] text-emerald-400 font-bold bg-emerald-950/60 border border-emerald-800/60 px-2 py-0.5 rounded">
-                    Official Signer
+                    {t('officialSignerBadge')}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="space-y-1">
                     <label className="block font-semibold text-[#CFE2E8]">
-                      Consulting Doctor Name & Degree <span className="text-rose-500">*</span>
+                      {t('consultingDoctorName')} <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"
@@ -564,7 +545,7 @@ export function DoctorReportEditor({ patientId, onSelectPatientId, onOpenNotify,
 
                   <div className="space-y-1">
                     <label className="block font-semibold text-[#CFE2E8]">
-                      Medical Registration / License No. <span className="text-rose-500">*</span>
+                      {t('medicalLicenseNo')} <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"
@@ -604,7 +585,7 @@ export function DoctorReportEditor({ patientId, onSelectPatientId, onOpenNotify,
                   className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>Send WhatsApp Notification</span>
+                  <span>{t('sendWhatsapp')}</span>
                 </button>
 
                 <button

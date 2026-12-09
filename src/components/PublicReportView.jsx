@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { usePatients } from '../context/PatientContext';
+import { useLanguage } from '../context/LanguageContext';
 import { getPublicReportUrl } from '../lib/api';
 import { 
   Eye, 
@@ -18,6 +19,7 @@ import {
 
 export function PublicReportView({ patientId, onBack }) {
   const { patients } = usePatients();
+  const { t } = useLanguage();
   const [patient, setPatient] = useState(null);
   const [downloaded, setDownloaded] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -33,9 +35,9 @@ export function PublicReportView({ patientId, onBack }) {
     }
 
     // 2. Fetch from backend API (relative to current origin in production)
-    const API_BASE = import.meta.env.VITE_API_URL !== undefined 
-      ? import.meta.env.VITE_API_URL 
-      : '';
+    const _rawApi = (import.meta.env.VITE_API_URL || '').trim().replace(/\/$/, '');
+    const _isLocalEnv = _rawApi.includes('localhost') || _rawApi.includes('127.0.0.1');
+    const API_BASE = (_rawApi && !(import.meta.env.PROD && _isLocalEnv)) ? _rawApi : '';
 
     fetch(`${API_BASE}/api/patients/${patientId}`)
       .then(res => res.ok ? res.json() : null)
@@ -101,7 +103,7 @@ export function PublicReportView({ patientId, onBack }) {
       <div className="min-h-screen bg-[#082733] flex items-center justify-center p-4">
         <div className="text-center space-y-3">
           <div className="w-10 h-10 border-4 border-[#FFD166]/30 border-t-[#FFD166] rounded-full animate-spin mx-auto" />
-          <p className="text-sm font-semibold text-[#CFE2E8]">Loading verified diagnostic dossier...</p>
+          <p className="text-sm font-semibold text-[#CFE2E8]">{t('loadingDossier')}</p>
         </div>
       </div>
     );
@@ -114,7 +116,7 @@ export function PublicReportView({ patientId, onBack }) {
           <div className="w-12 h-12 rounded-2xl bg-[#052631] text-[#FFD166] flex items-center justify-center mx-auto border border-[#0F5E78]">
             <Eye className="w-6 h-6" />
           </div>
-          <h2 className="text-xl font-bold text-white">Report Not Found</h2>
+          <h2 className="text-xl font-bold text-white">{t('reportNotFoundTitle')}</h2>
           <p className="text-xs text-[#CFE2E8]">
             No clinical diagnostic record was found matching ID: <span className="font-mono text-[#FFD166]">{patientId}</span>.
           </p>
@@ -122,7 +124,7 @@ export function PublicReportView({ patientId, onBack }) {
             onClick={onBack}
             className="px-4 py-2 rounded-xl bg-[#FFD166] text-[#073B4C] font-bold text-xs"
           >
-            Go to VisionXAI Home
+            {t('goToHomeBtn')}
           </button>
         </div>
       </div>
@@ -164,7 +166,7 @@ export function PublicReportView({ patientId, onBack }) {
             className="px-3 py-1.5 rounded-xl bg-[#052631] hover:bg-[#0F5E78] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>VisionXAI Portal Home</span>
+            <span>{t('backToHome')}</span>
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -173,7 +175,7 @@ export function PublicReportView({ patientId, onBack }) {
               className="px-3.5 py-2 rounded-xl bg-[#052631] hover:bg-[#0F5E78] border border-[#0F5E78] text-[#FFD166] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               {copiedLink ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-              <span>{copiedLink ? 'Link Copied!' : 'Copy Sendable Link'}</span>
+              <span>{copiedLink ? t('linkCopied') : t('copySendableLink')}</span>
             </button>
 
             <button
@@ -181,7 +183,7 @@ export function PublicReportView({ patientId, onBack }) {
               className="px-3.5 py-2 rounded-xl bg-[#052631] hover:bg-[#0F5E78] border border-[#0F5E78] text-[#FFD166] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Download className="w-4 h-4" />
-              <span>{downloaded ? '✓ Saved to Computer' : 'Download Report'}</span>
+              <span>{downloaded ? `✓ ${t('savedToComputer')}` : t('downloadReportBtn')}</span>
             </button>
 
             <button
@@ -189,7 +191,7 @@ export function PublicReportView({ patientId, onBack }) {
               className="px-4 py-2 rounded-xl bg-[#FFD166] hover:bg-[#E5BC5C] text-[#073B4C] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Printer className="w-4 h-4" />
-              <span>Print / Save as PDF</span>
+              <span>{t('printSavePdfBtn')}</span>
             </button>
           </div>
         </div>
@@ -226,19 +228,19 @@ export function PublicReportView({ patientId, onBack }) {
           {/* Patient Details & Vitals Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
             <div>
-              <span className="text-[10px] text-slate-500 uppercase font-semibold">Patient Name</span>
+              <span className="text-[10px] text-slate-500 uppercase font-semibold">{t('patientNameField')}</span>
               <p className="font-bold text-slate-900 text-sm">{patient.name}</p>
             </div>
             <div>
-              <span className="text-[10px] text-slate-500 uppercase font-semibold">Age / Gender</span>
-              <p className="font-bold text-slate-900">{patient.age} Years / {patient.gender}</p>
+              <span className="text-[10px] text-slate-500 uppercase font-semibold">{t('ageGenderField')}</span>
+              <p className="font-bold text-slate-900">{patient.age} Y / {patient.gender}</p>
             </div>
             <div>
-              <span className="text-[10px] text-slate-500 uppercase font-semibold">Mobile Contact</span>
+              <span className="text-[10px] text-slate-500 uppercase font-semibold">{t('mobileContactField')}</span>
               <p className="font-bold text-slate-900 font-mono">{patient.mobile}</p>
             </div>
             <div>
-              <span className="text-[10px] text-slate-500 uppercase font-semibold">Village / Ward</span>
+              <span className="text-[10px] text-slate-500 uppercase font-semibold">{t('villageWardField')}</span>
               <p className="font-bold text-slate-900 truncate">{patient.village}</p>
             </div>
           </div>
@@ -249,33 +251,33 @@ export function PublicReportView({ patientId, onBack }) {
             {/* Tier 1: ASHA Vitals */}
             <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1.5">
               <p className="text-[11px] font-bold text-[#073B4C] uppercase tracking-wider border-b border-slate-200 pb-1">
-                1. ASHA Field Survey
+                {t('ashaSurveyCard')}
               </p>
               <p className="text-slate-700"><strong>HbA1c:</strong> {vitals.hba1c || 'N/A'}%</p>
-              <p className="text-slate-700"><strong>Blood Pressure:</strong> {vitals.bloodPressure || '120/80'}</p>
-              <p className="text-slate-700"><strong>Diabetes Duration:</strong> {vitals.bloodSugarYears || 0} Years</p>
-              <p className="text-slate-700"><strong>Field AI Risk:</strong> <span className="font-bold text-[#073B4C]">{asha.risk_level || asha.riskCategory || 'Low'} ({asha.risk_score || asha.score || 10}%)</span></p>
+              <p className="text-slate-700"><strong>BP:</strong> {vitals.bloodPressure || '120/80'}</p>
+              <p className="text-slate-700"><strong>{t('diabetesDuration')}:</strong> {vitals.bloodSugarYears || 0}</p>
+              <p className="text-slate-700"><strong>{t('aiRiskLabel')}:</strong> <span className="font-bold text-[#073B4C]">{asha.risk_level || asha.riskCategory || 'Low'} ({asha.risk_score || asha.score || 10}%)</span></p>
             </div>
 
             {/* Tier 2: Nurse Fundus & AI DR % */}
             <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1.5">
               <p className="text-[11px] font-bold text-[#073B4C] uppercase tracking-wider border-b border-slate-200 pb-1">
-                2. Retinal AI Analysis
+                {t('retinalAnalysisCard')}
               </p>
-              <p className="text-slate-700"><strong>DR Model Prob:</strong> <span className="font-bold text-[#073B4C]">{fundus?.drPercentage || (fundus ? 55 : 0)}%</span></p>
-              <p className="text-slate-700"><strong>Classification:</strong> {fundus?.stage || fundus?.drSeverity || 'Imaged'}</p>
-              <p className="text-slate-700"><strong>Multimodal Status:</strong> {fundus ? 'FUSED (Optical + Clinical)' : 'Clinical Only'}</p>
-              <p className="text-slate-700"><strong>XAI Lesions:</strong> {fundus?.xaiRegions?.length || 0} regions identified</p>
+              <p className="text-slate-700"><strong>{t('drModelLabel')}:</strong> <span className="font-bold text-[#073B4C]">{fundus?.drPercentage || (fundus ? 55 : 0)}%</span></p>
+              <p className="text-slate-700"><strong>{t('stageLabel')}:</strong> {fundus?.stage || fundus?.drSeverity || 'Imaged'}</p>
+              <p className="text-slate-700"><strong>Status:</strong> {fundus ? 'FUSED (Optical + Clinical)' : 'Clinical Only'}</p>
+              <p className="text-slate-700"><strong>XAI:</strong> {fundus?.xaiRegions?.length || 0}</p>
             </div>
 
             {/* Tier 3: Doctor Diagnosis */}
             <div className="p-3.5 rounded-xl border border-[#0F5E78] bg-[#052631]/10 space-y-1.5">
               <p className="text-[11px] font-bold text-[#073B4C] uppercase tracking-wider border-b border-[#0F5E78] pb-1">
-                3. Specialist Diagnosis
+                {t('specialistDiagnosisCard')}
               </p>
               <p className="text-slate-800 font-bold leading-tight">{doc?.finalDiagnosis || doc?.diagnosis || 'Diabetic Retinopathy Screening Evaluation'}</p>
-              <p className="text-[#073B4C] font-semibold mt-1">Status: {doc?.healthStatus || 'Laser Treatment Advised'}</p>
-              <p className="text-slate-600 text-[11px]">Follow-up: {doc?.followUpDate || 'Within 15 Days'}</p>
+              <p className="text-[#073B4C] font-semibold mt-1">{doc?.healthStatus || t('laserTreatmentAdvised')}</p>
+              <p className="text-slate-600 text-[11px]">{t('followUpDate')}: {doc?.followUpDate || 'Within 15 Days'}</p>
             </div>
 
           </div>
@@ -303,7 +305,7 @@ export function PublicReportView({ patientId, onBack }) {
           {/* Doctor Prescriptions & Directives */}
           <div className="space-y-2 text-xs">
             <p className="font-bold text-slate-900 uppercase tracking-wider text-xs border-b border-slate-200 pb-1">
-              Medical Prescriptions & Clinical Directives (Rx)
+              {t('rxDirectivesHeader')}
             </p>
             <div className="space-y-1.5 pl-2">
               {(doc?.prescriptions?.length > 0 ? doc.prescriptions : [
@@ -342,10 +344,10 @@ export function PublicReportView({ patientId, onBack }) {
                 />
               </a>
               <div className="space-y-0.5 text-[11px] text-slate-500">
-                <p className="font-bold text-slate-700">Digital Health Record</p>
-                <p>Scan with any phone camera</p>
+                <p className="font-bold text-slate-700">{t('digitalHealthRecord')}</p>
+                <p>{t('scanAnyCamera')}</p>
                 <a href={reportUrl} target="_blank" rel="noopener noreferrer" className="text-[#073B4C] font-mono hover:underline flex items-center gap-1 font-semibold">
-                  <span>Verify Live Dossier</span>
+                  <span>{t('verifyLiveDossier')}</span>
                   <ExternalLink className="w-2.5 h-2.5" />
                 </a>
               </div>
@@ -355,7 +357,7 @@ export function PublicReportView({ patientId, onBack }) {
               <div className="font-serif italic text-[#073B4C] text-lg font-bold">
                 {doctorName}
               </div>
-              <p className="text-slate-800 font-bold text-xs">{doctorName}, {doctorQual}</p>
+              <p className="text-slate-800 font-bold text-xs">{doctorQual}</p>
               <p className="text-slate-600 text-[11px] font-mono">Reg No: {doctorLicense}</p>
               <p className="text-slate-500 text-[10px]">{doctorHosp}</p>
             </div>

@@ -285,7 +285,7 @@ export function AuthModal({ initialTab = 'login', initialRole = 'asha', onClose,
       setLoginIdentifier('nurse.rekha@visionxai.org');
       setLoginPassword('Nurse2026!');
     } else {
-      setLoginIdentifier('dr.arvind@visionxai.org');
+      setLoginIdentifier('dr.vivek@visionxai.org');
       setLoginPassword('Doctor2026!');
     }
   };
@@ -498,7 +498,7 @@ export function AuthModal({ initialTab = 'login', initialRole = 'asha', onClose,
           <div className="relative z-10 my-6 p-4 rounded-2xl bg-[#073B4C] border border-[#0F5E78] space-y-2.5 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-mono uppercase tracking-widest text-[#CFE2E8] font-bold">
-                Designated Clinical Portal
+                {t('designatedPortal')}
               </span>
               <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#FFD166] text-[#073B4C]">
                 {currentPortalConfig.badge}
@@ -511,7 +511,7 @@ export function AuthModal({ initialTab = 'login', initialRole = 'asha', onClose,
             </h3>
 
             <p className="text-xs text-[#CFE2E8] leading-relaxed">
-              {currentPortalConfig.subtitle}. Pre-verified state accreditation required for tele-health operations.
+              {currentPortalConfig.subtitle}
             </p>
 
             <div className="pt-2 border-t border-[#0F5E78] text-[11px] text-white flex items-center gap-1.5">
@@ -524,10 +524,10 @@ export function AuthModal({ initialTab = 'login', initialRole = 'asha', onClose,
           <div className="relative z-10 p-3 rounded-xl bg-[#031D26] border border-[#0F5E78] text-[11px] text-[#CFE2E8] space-y-1">
             <div className="flex items-center gap-1.5 font-bold text-white">
               <Info className="w-3.5 h-3.5 text-[#FFD166]" />
-              <span>Role Isolation Policy</span>
+              <span>{t('roleIsolationPolicy')}</span>
             </div>
             <p className="text-[10px] leading-relaxed text-[#CFE2E8]">
-              Each medical account is strictly bound to its licensed tier. ASHA workers, Nurses, and Doctors cannot cross-authenticate into another tier's clinical records.
+              {t('roleIsolationNotice')}
             </p>
           </div>
 
@@ -546,7 +546,7 @@ export function AuthModal({ initialTab = 'login', initialRole = 'asha', onClose,
           
           <div>
             {/* Header: Tab Switcher */}
-            <div className="flex items-center justify-between border-b border-[#0F5E78] pb-3 mb-4">
+            <div className="flex items-center justify-between border-b border-[#0F5E78] pb-3 mb-4 pr-10">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -573,7 +573,7 @@ export function AuthModal({ initialTab = 'login', initialRole = 'asha', onClose,
               </div>
 
               <span className="text-[11px] text-[#FFD166] font-mono hidden sm:inline">
-                {activeTab === 'login' ? 'Email / Mobile Sign-In' : 'Official Registry Verification'}
+                {activeTab === 'login' ? t('emailMobileSignIn') : t('officialRegistryVerification')}
               </span>
             </div>
 
@@ -581,10 +581,10 @@ export function AuthModal({ initialTab = 'login', initialRole = 'asha', onClose,
             <div className="mb-4">
               <div className="flex items-center justify-between mb-2">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-white">
-                  Select Target Clinical Portal
+                  {t('selectTargetPortal')}
                 </p>
                 <span className="text-[10px] text-[#FFD166] font-semibold">
-                  3 Official Portals
+                  {t('threeOfficialPortals')}
                 </span>
               </div>
 
@@ -650,7 +650,7 @@ export function AuthModal({ initialTab = 'login', initialRole = 'asha', onClose,
                 {/* Email or Mobile Number Input */}
                 <div>
                   <label className="block text-xs font-semibold text-white mb-1">
-                    Email Address or Registered Mobile Number <span className="text-[#EF476F]">*</span>
+                    {t('emailOrMobileLabel')} <span className="text-[#EF476F]">*</span>
                   </label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-2.5 w-4 h-4 text-[#FFD166]" />
@@ -658,21 +658,21 @@ export function AuthModal({ initialTab = 'login', initialRole = 'asha', onClose,
                       type="text"
                       value={loginIdentifier}
                       onChange={(e) => setLoginIdentifier(e.target.value)}
-                      placeholder="e.g. dr.arvind@visionxai.org or +91 98220 44912"
+                      placeholder="e.g. dr.vivek@visionxai.org or +91 98220 44912"
                       className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#052631] border border-[#0F5E78] text-xs text-white placeholder:text-[#CFE2E8]/50 focus:border-[#FFD166] focus:ring-1 focus:ring-[#FFD166] font-medium outline-none"
                       required
                       autoComplete="username"
                     />
                   </div>
                   <p className="text-[10px] text-[#CFE2E8] mt-1">
-                    Sign in with either your official email address or 10-digit mobile number.
+                    {t('emailOrMobileHint')}
                   </p>
                 </div>
 
                 {/* Password Input */}
                 <div>
                   <label className="block text-xs font-semibold text-white mb-1">
-                    Password <span className="text-[#EF476F]">*</span>
+                    {t('passwordLabel')} <span className="text-[#EF476F]">*</span>
                   </label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-2.5 w-4 h-4 text-[#FFD166]" />
@@ -680,7 +680,7 @@ export function AuthModal({ initialTab = 'login', initialRole = 'asha', onClose,
                       type="password"
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
-                      placeholder="Enter your registered password"
+                      placeholder={t('passwordPlaceholder')}
                       className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#052631] border border-[#0F5E78] text-xs text-white placeholder:text-[#CFE2E8]/50 focus:border-[#FFD166] focus:ring-1 focus:ring-[#FFD166] font-medium outline-none"
                       required
                       autoComplete="current-password"
@@ -693,7 +693,7 @@ export function AuthModal({ initialTab = 'login', initialRole = 'asha', onClose,
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-white flex items-center gap-1.5">
                       <ShieldCheck className="w-3.5 h-3.5 text-[#0B6B3A]" />
-                      Pre-Authorized Staff Account:
+                      {t('preAuthStaffAccount')}
                     </span>
                     <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#073B4C] text-[#FFD166] border border-[#0F5E78]">
                       {selectedRole.toUpperCase()}
@@ -704,7 +704,7 @@ export function AuthModal({ initialTab = 'login', initialRole = 'asha', onClose,
                     <div>
                       <span className="font-semibold text-white">Email:</span>{' '}
                       <span className="font-mono text-[#FFD166]">
-                        {selectedRole === 'asha' ? 'asha.worker@visionxai.org' : selectedRole === 'nurse' ? 'nurse.rekha@visionxai.org' : 'dr.arvind@visionxai.org'}
+                        {selectedRole === 'asha' ? 'asha.worker@visionxai.org' : selectedRole === 'nurse' ? 'nurse.rekha@visionxai.org' : 'dr.vivek@visionxai.org'}
                       </span>
                     </div>
                     <div>
@@ -721,14 +721,14 @@ export function AuthModal({ initialTab = 'login', initialRole = 'asha', onClose,
                       onClick={handleAutoFillStaff}
                       className="px-2.5 py-1 rounded-lg bg-[#FFD166] hover:bg-[#E5BC5C] text-[#073B4C] font-bold text-[10px] transition-colors"
                     >
-                      Fill with Email
+                      {t('fillWithEmail')}
                     </button>
                     <button
                       type="button"
                       onClick={handleAutoFillMobile}
                       className="px-2.5 py-1 rounded-lg bg-[#073B4C] hover:bg-[#0A485C] text-white font-bold text-[10px] transition-colors border border-[#0F5E78]"
                     >
-                      Fill with Mobile Number
+                      {t('fillWithMobile')}
                     </button>
                   </div>
                 </div>
@@ -744,7 +744,7 @@ export function AuthModal({ initialTab = 'login', initialRole = 'asha', onClose,
                       <span className="inline-block w-4 h-4 border-2 border-[#073B4C]/30 border-t-[#073B4C] rounded-full animate-spin" />
                     ) : (
                       <>
-                        <span>Sign In to {currentPortalConfig.title} Portal</span>
+                        <span>{t('signInToPortal')} ({currentPortalConfig.title})</span>
                         <ArrowRight className="w-4 h-4" />
                       </>
                     )}

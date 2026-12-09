@@ -130,7 +130,7 @@ VisionXAI Surveillance Network, Government of Maharashtra`;
           <div>
             <div className="flex items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#052631] text-[#FFD166] border border-[#0F5E78]">
-                Public Health Surveillance
+                {t('publicHealthSurveillance')}
               </span>
               <span className="text-xs text-[#CFE2E8]">
                 Government of Maharashtra Tele-Ophthalmology Registry
@@ -138,7 +138,7 @@ VisionXAI Surveillance Network, Government of Maharashtra`;
             </div>
             <h2 className="text-xl sm:text-2xl font-bold text-white mt-1 flex items-center gap-2">
               <BarChart3 className="w-6 h-6 text-[#FFD166]" />
-              <span>Diabetic Retinopathy Epidemiological Analysis</span>
+              <span>{t('epiAnalysisTitle')}</span>
             </h2>
             <p className="text-xs text-[#CFE2E8] mt-0.5">
               Analyze DR prevalence by village in your taluka, compare regional benchmarks, and submit formal surveillance dispatches.
@@ -151,7 +151,7 @@ VisionXAI Surveillance Network, Government of Maharashtra`;
             className="px-4 py-2.5 rounded-xl bg-[#FFD166] hover:bg-[#E5BC5C] text-[#073B4C] text-xs sm:text-sm font-bold flex items-center gap-2 shadow-md transition-all shrink-0 cursor-pointer"
           >
             <Mail className="w-4 h-4" />
-            <span>Send Analysis Report to Govt via Email</span>
+            <span>{t('sendGovtEmailBtn')}</span>
           </button>
         </div>
 
@@ -203,21 +203,21 @@ VisionXAI Surveillance Network, Government of Maharashtra`;
         {/* Total Screened */}
         <div className="p-4 sm:p-5 rounded-2xl bg-[#073B4C] border border-[#0F5E78] space-y-1.5 shadow-sm">
           <div className="flex items-center justify-between text-xs text-[#CFE2E8]">
-            <span>Total Screened</span>
+            <span>{t('totalScreened')}</span>
             <Users className="w-4 h-4 text-[#FFD166]" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono">
             {totalScreened}
           </div>
           <p className="text-[11px] text-[#CFE2E8]">
-            Patients evaluated in {selectedTaluka}
+            {selectedTaluka}
           </p>
         </div>
 
         {/* DR Prevalence */}
         <div className="p-4 sm:p-5 rounded-2xl bg-[#073B4C] border border-[#0F5E78] space-y-1.5 shadow-sm">
           <div className="flex items-center justify-between text-xs text-[#CFE2E8]">
-            <span>DR Prevalence Rate</span>
+            <span>{t('drPrevalenceRate')}</span>
             <Activity className="w-4 h-4 text-amber-400" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-amber-400 font-mono">
@@ -231,7 +231,7 @@ VisionXAI Surveillance Network, Government of Maharashtra`;
         {/* Sight-Threatening DR */}
         <div className="p-4 sm:p-5 rounded-2xl bg-[#073B4C] border border-[#0F5E78] space-y-1.5 shadow-sm">
           <div className="flex items-center justify-between text-xs text-[#CFE2E8]">
-            <span>Sight-Threatening DR</span>
+            <span>{t('sightThreateningDr')}</span>
             <AlertTriangle className="w-4 h-4 text-rose-400" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-rose-400 font-mono">
@@ -245,7 +245,7 @@ VisionXAI Surveillance Network, Government of Maharashtra`;
         {/* District Benchmark */}
         <div className="p-4 sm:p-5 rounded-2xl bg-[#073B4C] border border-[#0F5E78] space-y-1.5 shadow-sm">
           <div className="flex items-center justify-between text-xs text-[#CFE2E8]">
-            <span>Vs District Average</span>
+            <span>{t('vsDistrictAvg')}</span>
             {rateVsDistrictAvg >= 0 ? (
               <ArrowUpRight className="w-4 h-4 text-rose-400" />
             ) : (

@@ -25,11 +25,11 @@ export function WorkflowSection({ setActiveSection }) {
       title: t('ashaTitle') + " - " + t('ashaSubtitle'),
       icon: UserCheck,
       badgeClass: 'bg-[#EF476F] text-white border-transparent',
-      description: 'Door-to-door diabetic eye risk survey, clinical vitals entry & AI risk evaluation.',
+      description: t('wfStep1Desc'),
       keyActions: [
-        'Records HbA1c, Blood Pressure, Diabetes duration & symptoms.',
-        'Runs Predictive AI Risk Model (Low / Moderate / High).',
-        'Books hospital screening appointments for moderate/high risk patients.'
+        t('wfStep1Act1'),
+        t('wfStep1Act2'),
+        t('wfStep1Act3')
       ],
       portalAction: 'asha-portal',
       portalBtnText: t('openFieldSurvey')
@@ -41,11 +41,11 @@ export function WorkflowSection({ setActiveSection }) {
       title: t('nurseTitle') + " - " + t('nurseSubtitle'),
       icon: Building2,
       badgeClass: 'bg-[#EF476F] text-white border-transparent',
-      description: 'Hospital triage verification, digital fundus retinal imaging & Deep Learning DR % calculation.',
+      description: t('wfStep2Desc'),
       keyActions: [
-        'Inspects patient referral dossier from ASHA survey.',
-        'Captures retinal photograph via digital fundus camera.',
-        'Computes DR % & generates Grad-CAM lesion heatmap overlay.'
+        t('wfStep2Act1'),
+        t('wfStep2Act2'),
+        t('wfStep2Act3')
       ],
       portalAction: 'nurse-portal',
       portalBtnText: t('openImagingSuite')
@@ -57,11 +57,11 @@ export function WorkflowSection({ setActiveSection }) {
       title: t('doctorTitle') + " - " + t('doctorSubtitle'),
       icon: Stethoscope,
       badgeClass: 'bg-[#EF476F] text-white border-transparent',
-      description: 'Specialist diagnosis review, manual report customization & direct mobile report dispatch.',
+      description: t('wfStep3Desc'),
       keyActions: [
-        'Reviews ASHA vitals, fundus scan & Grad-CAM explainability maps.',
-        'Customizes clinical notes, prescriptions & treatment status.',
-        'Dispatches reports via WhatsApp & exports downloadable/printable reports.'
+        t('wfStep3Act1'),
+        t('wfStep3Act2'),
+        t('wfStep3Act3')
       ],
       portalAction: 'doctor-portal',
       portalBtnText: t('openSpecialistReview')
@@ -122,7 +122,7 @@ export function WorkflowSection({ setActiveSection }) {
               </span>
               <span className="text-xs font-semibold text-[#CFE2E8] flex items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5 text-[#FFD166]" />
-                Step {steps[activeStep].step} of 3
+                {t('stepOf3Prefix')} {steps[activeStep].step} {t('stepOf3Suffix')}
               </span>
             </div>
 
@@ -161,7 +161,7 @@ export function WorkflowSection({ setActiveSection }) {
                 onClick={() => setActiveStep((activeStep + 1) % steps.length)}
                 className="px-3.5 py-2.5 rounded-xl bg-[#0A485C] hover:bg-[#0E5B74] border border-[#0F5E78] dark:border-[#146E8C] text-white text-xs font-semibold transition-all flex items-center gap-1"
               >
-                <span>Next</span>
+                <span>{t('nextBtn')}</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -173,7 +173,7 @@ export function WorkflowSection({ setActiveSection }) {
             <div className="w-full max-w-sm rounded-2xl bg-[#052631] border border-[#0F5E78] dark:border-[#146E8C] p-4 shadow-md space-y-3">
               
               <div className="flex items-center justify-between border-b border-[#0F5E78] pb-2">
-                <span className="text-xs font-bold text-white">Overview</span>
+                <span className="text-xs font-bold text-white">{t('overviewLabel')}</span>
                 <span className="text-[10px] font-mono text-[#073B4C] bg-[#FFD166] px-2 py-0.5 rounded font-bold">
                   {steps[activeStep].role}
                 </span>
@@ -182,16 +182,16 @@ export function WorkflowSection({ setActiveSection }) {
               {activeStep === 0 && (
                 <div className="space-y-2 text-xs">
                   <div className="p-2.5 rounded-xl bg-[#073B4C] border border-[#0F5E78] space-y-0.5">
-                    <p className="text-[11px] text-[#FFD166] font-bold">Rural Field Survey</p>
-                    <p className="text-[#CFE2E8]">Record HbA1c, Blood Pressure & Vision symptoms</p>
+                    <p className="text-[11px] text-[#FFD166] font-bold">{t('ruralFieldSurvey')}</p>
+                    <p className="text-[#CFE2E8]">{t('recordVitalsSummary')}</p>
                   </div>
                   <div className="p-2.5 rounded-xl bg-[#073B4C] border border-[#0F5E78] flex items-center justify-between">
                     <div>
-                      <p className="text-[10px] text-[#FFD166] font-bold uppercase">AI Risk</p>
-                      <p className="text-xs font-bold text-white">High Risk &gt;65%</p>
+                      <p className="text-[10px] text-[#FFD166] font-bold uppercase">{t('aiRiskLabel')}</p>
+                      <p className="text-xs font-bold text-white">{t('highRiskGt65')}</p>
                     </div>
                     <span className="px-2 py-0.5 rounded bg-[#EF476F] text-[10px] font-bold text-white">
-                      Hospital Referral
+                      {t('hospitalReferralBadge')}
                     </span>
                   </div>
                 </div>
@@ -206,16 +206,16 @@ export function WorkflowSection({ setActiveSection }) {
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-[#073B4C]/90 text-[10px] font-mono text-[#FFD166] font-bold border border-[#0F5E78]">
-                      Grad-CAM Heatmap
+                      {t('gradCamHeatmapTag')}
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-center">
                     <div className="p-1.5 rounded-lg bg-[#073B4C] border border-[#0F5E78]">
-                      <p className="text-[10px] text-[#CFE2E8]">DR Model</p>
+                      <p className="text-[10px] text-[#CFE2E8]">{t('drModelLabel')}</p>
                       <p className="text-xs font-bold text-[#FFD166]">86.4% DR</p>
                     </div>
                     <div className="p-1.5 rounded-lg bg-[#073B4C] border border-[#0F5E78]">
-                      <p className="text-[10px] text-[#CFE2E8]">Stage</p>
+                      <p className="text-[10px] text-[#CFE2E8]">{t('stageLabel')}</p>
                       <p className="text-xs font-bold text-white">Severe NPDR</p>
                     </div>
                   </div>
@@ -225,15 +225,15 @@ export function WorkflowSection({ setActiveSection }) {
               {activeStep === 2 && (
                 <div className="space-y-2 text-xs">
                   <div className="p-2.5 rounded-xl bg-[#073B4C] border border-[#0F5E78] space-y-1">
-                    <span className="text-[11px] font-bold text-[#FFD166]">Specialist Diagnosis</span>
+                    <span className="text-[11px] font-bold text-[#FFD166]">{t('specialistDiagnosisLabel')}</span>
                     <p className="text-[#CFE2E8] text-[11px]">Rx: Nepafenac 0.1% + Laser Photocoagulation</p>
                   </div>
                   <div className="p-2.5 rounded-xl bg-[#073B4C] border border-[#0F5E78] flex items-center justify-between">
                     <div className="flex items-center gap-1.5">
                       <Send className="w-3.5 h-3.5 text-[#FFD166]" />
-                      <span className="text-[11px] font-bold text-white">WhatsApp Dispatch</span>
+                      <span className="text-[11px] font-bold text-white">{t('whatsappDispatch')}</span>
                     </div>
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 bg-[#0B6B3A] text-white rounded">Sent</span>
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 bg-[#0B6B3A] text-white rounded">{t('sentBadge')}</span>
                   </div>
                 </div>
               )}

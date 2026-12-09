@@ -86,7 +86,7 @@ export function ReportDownloadModal({ patient, onClose }) {
         <div className="flex items-center justify-between border-b border-[#0F5E78] pb-4 print:hidden">
           <div className="flex items-center gap-2">
             <span className="text-xs uppercase font-bold tracking-wider text-[#FFD166] dark:text-[#FFD166]">
-              Official Medical Report
+              {t('officialMedicalReport')}
             </span>
             <span className="text-xs text-[#CFE2E8] font-mono">ID: {patient.id}</span>
           </div>
@@ -97,7 +97,7 @@ export function ReportDownloadModal({ patient, onClose }) {
               className="px-3.5 py-2 rounded-xl bg-[#052631] hover:bg-[#0F5E78] border border-[#0F5E78] text-[#FFD166] text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
             >
               <Download className="w-4 h-4" />
-              <span>{downloaded ? '✓ Saved to Computer' : 'Download Report'}</span>
+              <span>{downloaded ? `✓ ${t('savedToComputer')}` : t('downloadReportBtn')}</span>
             </button>
 
             <button
@@ -105,7 +105,7 @@ export function ReportDownloadModal({ patient, onClose }) {
               className="px-4 py-2 rounded-xl bg-[#FFD166] hover:bg-[#E5BC5C] text-[#073B4C] text-xs font-bold flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
             >
               <Printer className="w-4 h-4" />
-              <span>Print / Save as PDF</span>
+              <span>{t('printSavePdfBtn')}</span>
             </button>
 
             <button
@@ -277,7 +277,7 @@ export function ReportDownloadModal({ patient, onClose }) {
               <div className="font-serif italic text-[#073B4C] text-lg font-bold">
                 {doctorName}
               </div>
-              <p className="text-slate-800 font-bold text-xs">{doctorName}, {doctorQual}</p>
+              <p className="text-slate-800 font-bold text-xs">{doctorQual}</p>
               <p className="text-slate-600 text-[11px] font-mono">Reg No: {doctorLicense}</p>
               <p className="text-slate-500 text-[10px]">{doctorHosp}</p>
             </div>

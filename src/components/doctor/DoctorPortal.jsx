@@ -81,10 +81,10 @@ export function DoctorPortal({ onBackToHome }) {
           <button
             onClick={openProfileModal}
             className="ml-1 px-3 py-1.5 rounded-xl bg-[#FFD166] hover:bg-[#E5BC5C] text-[#073B4C] font-bold text-xs flex items-center gap-1.5 transition-colors shadow-sm shrink-0"
-            title="View Profile"
+            title={t('viewProfileTitle')}
           >
             <User className="w-3.5 h-3.5" />
-            <span>Profile</span>
+            <span>{t('profileBtn')}</span>
           </button>
         </div>
 
@@ -125,7 +125,7 @@ export function DoctorPortal({ onBackToHome }) {
           }`}
         >
           <BarChart3 className={`w-4 h-4 ${activeTab === 'analytics' ? 'text-[#073B4C]' : 'text-[#FFD166] dark:text-[#FFD166]'}`} />
-          <span>DR Analysis & Govt Reporting</span>
+          <span>{t('drAnalysisGovtTab')}</span>
         </button>
       </div>
 

@@ -89,7 +89,7 @@ For assistance, contact District Tele-Care Helpline: 1800-11-2026`;
               <span className="text-xs text-[#CFE2E8]">Recipient: {patient.name} ({patient.mobile})</span>
             </div>
             <h3 className="text-xl sm:text-2xl font-bold text-white mt-1">
-              WhatsApp Diagnostic Dispatch
+              {t('notifyHeader')}
             </h3>
           </div>
 
@@ -109,7 +109,7 @@ For assistance, contact District Tele-Care Helpline: 1800-11-2026`;
             </div>
             <div>
               <p className="text-sm font-bold text-white flex items-center gap-1.5">
-                <span>WhatsApp Tele-Care Gateway</span>
+                <span>{t('whatsappDispatch')}</span>
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
               </p>
               <p className="text-xs text-emerald-300 font-mono">End-to-End Encrypted Clinical Report Dispatch</p>
@@ -123,7 +123,7 @@ For assistance, contact District Tele-Care Helpline: 1800-11-2026`;
         {/* Message Preview Box */}
         <div className="space-y-2">
           <p className="text-xs font-bold uppercase tracking-wider text-white flex items-center justify-between">
-            <span>Verified Message Preview</span>
+            <span>{t('verifiedMessagePreview')}</span>
             <span className="text-[11px] font-mono text-[#FFD166]">Live Report Link Included</span>
           </p>
 
@@ -140,7 +140,7 @@ For assistance, contact District Tele-Care Helpline: 1800-11-2026`;
             className="w-full sm:w-auto px-4 py-3.5 rounded-xl bg-[#052631] hover:bg-[#0F5E78] border border-[#0F5E78] text-[#FFD166] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
           >
             {copiedLink ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-            <span>{copiedLink ? 'Link Copied!' : 'Copy Sendable Report Link'}</span>
+            <span>{copiedLink ? t('linkCopied') : t('copySendableLink')}</span>
           </button>
 
           <button
@@ -149,7 +149,7 @@ For assistance, contact District Tele-Care Helpline: 1800-11-2026`;
             className="flex-1 w-full py-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
           >
             <MessageSquare className="w-4 h-4" />
-            <span>Launch WhatsApp & Transmit Report</span>
+            <span>{t('launchWhatsapp')}</span>
             <ExternalLink className="w-3.5 h-3.5 opacity-80" />
           </button>
         </div>

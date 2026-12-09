@@ -4,10 +4,11 @@
  * Falls back to client-side simulation if backend is unreachable.
  */
 
-// Use relative base URL if VITE_API_URL is unset, allowing same-origin API calls on deployed host
-const API_BASE = import.meta.env.VITE_API_URL !== undefined 
-  ? import.meta.env.VITE_API_URL 
-  : '';
+// Use same-origin relative URLs in production builds (and through Vite proxy in dev)
+// unless VITE_API_URL explicitly points to a remote non-local backend host.
+const _rawApiUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/$/, '');
+const _isLocalEnvUrl = _rawApiUrl.includes('localhost') || _rawApiUrl.includes('127.0.0.1');
+const API_BASE = (_rawApiUrl && !(import.meta.env.PROD && _isLocalEnvUrl)) ? _rawApiUrl : '';
 
 /**
  * Generates a globally accessible public report URL.
@@ -27,20 +28,19 @@ export function getPublicReportUrl(patientId, customOrigin = null) {
     }
   }
 
-  // When testing on localhost, route to deployed Render URL or VITE_PUBLIC_URL
-  const configured = (
-    import.meta.env.VITE_PUBLIC_URL ||
-    import.meta.env.VITE_API_URL ||
-    'https://visionxai.onrender.com'
-  ).replace(/\/$/, '');
-
-  if (!configured.includes('localhost') && !configured.includes('127.0.0.1')) {
-    return `${configured}/?report=${patientId}`;
+  // When testing on localhost / 127.0.0.1, ALWAYS resolve to the deployed production domain
+  // (ignoring local VITE_API_URL=http://127.0.0.1:8000) so patient mobile links & QR codes work!
+  const envPublic = (import.meta.env.VITE_PUBLIC_URL || '').replace(/\/$/, '');
+  if (envPublic && !envPublic.includes('localhost') && !envPublic.includes('127.0.0.1')) {
+    return `${envPublic}/?report=${patientId}`;
   }
 
-  return typeof window !== 'undefined'
-    ? `${window.location.origin}/?report=${patientId}`
-    : `https://visionxai.onrender.com/?report=${patientId}`;
+  const envApi = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+  if (envApi && !envApi.includes('localhost') && !envApi.includes('127.0.0.1')) {
+    return `${envApi}/?report=${patientId}`;
+  }
+
+  return `https://visionxai.onrender.com/?report=${patientId}`;
 }
 
 /** Helper: check if backend is available */

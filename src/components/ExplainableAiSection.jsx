@@ -41,10 +41,10 @@ export function ExplainableAiSection() {
           <span>{t('xai')}</span>
         </div>
         <h2 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold text-white">
-          How Explainable AI Works
+          {t('xaiHeaderTitle')}
         </h2>
         <p className="text-[#CFE2E8] text-xs sm:text-sm leading-relaxed max-w-2xl mx-auto">
-          Standard AI operates as an uninterpretable "black box". VisionXAI uses <strong>Grad-CAM saliency heatmaps</strong> and <strong>SHAP feature attribution</strong> so clinicians understand exactly <em>why</em> a risk is predicted.
+          {t('xaiHeaderDesc')}
         </p>
       </div>
 
@@ -59,7 +59,7 @@ export function ExplainableAiSection() {
           }`}
         >
           <Eye className="w-4 h-4 text-[#FFD166]" />
-          <span>Grad-CAM Retinal Heatmaps</span>
+          <span>{t('xaiTabGradcam')}</span>
         </button>
 
         <button
@@ -71,7 +71,7 @@ export function ExplainableAiSection() {
           }`}
         >
           <Sliders className="w-4 h-4 text-[#FFD166]" />
-          <span>SHAP Risk Factor Weights</span>
+          <span>{t('xaiTabShap')}</span>
         </button>
 
         <button
@@ -83,7 +83,7 @@ export function ExplainableAiSection() {
           }`}
         >
           <Cpu className="w-4 h-4 text-[#FFD166]" />
-          <span>Black-Box vs XAI</span>
+          <span>{t('xaiTabComparison')}</span>
         </button>
       </div>
 
@@ -94,13 +94,13 @@ export function ExplainableAiSection() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#0F5E78] pb-4">
             <div>
               <h3 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
-                <span>Interactive Retinal Grad-CAM Saliency Visualizer</span>
+                <span>{t('xaiVisualizerTitle')}</span>
                 <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-[#FFD166] text-[#073B4C] font-bold">
-                  Live Activation
+                  {t('liveActivationBadge')}
                 </span>
               </h3>
               <p className="text-xs text-[#CFE2E8] mt-1">
-                Visualizing pixel activations mapped directly to microaneurysms and intraretinal hemorrhages.
+                {t('xaiVisualizerDesc')}
               </p>
             </div>
 
@@ -191,7 +191,7 @@ export function ExplainableAiSection() {
             <div className="lg:col-span-5 space-y-4">
               
               <div className="p-4 rounded-2xl bg-[#073B4C] text-white border border-[#0F5E78] space-y-1.5">
-                <p className="text-[10px] uppercase tracking-wider text-[#FFD166] font-bold">Clinical Case Profile</p>
+                <p className="text-[10px] uppercase tracking-wider text-[#FFD166] font-bold">{t('clinicalCaseProfile')}</p>
                 <h4 className="text-base font-bold text-white">{selectedCase.name}</h4>
                 <p className="text-xs text-[#CFE2E8] leading-relaxed">{selectedCase.description}</p>
               </div>
@@ -199,8 +199,8 @@ export function ExplainableAiSection() {
               {/* Detected Lesions */}
               <div className="space-y-2">
                 <p className="text-xs font-bold text-white uppercase tracking-wider flex items-center justify-between">
-                  <span>Detected Retinal Lesions</span>
-                  <span className="text-[#FFD166] text-[11px] font-mono">{selectedCase.lesions.length} Targets</span>
+                  <span>{t('detectedRetinalLesions')}</span>
+                  <span className="text-[#FFD166] text-[11px] font-mono">{selectedCase.lesions.length} {t('targetsSuffix')}</span>
                 </p>
 
                 {selectedCase.lesions.length > 0 ? (
@@ -225,14 +225,14 @@ export function ExplainableAiSection() {
                 ) : (
                   <div className="p-4 rounded-xl bg-[#052631] border border-[#0F5E78] text-[#CFE2E8] text-xs flex items-center gap-2">
                     <CheckCircle className="w-4 h-4 text-[#FFD166]" />
-                    <span>No pathologically significant lesions detected.</span>
+                    <span>{t('noLesionsDetected')}</span>
                   </div>
                 )}
               </div>
 
               {/* Colorbar explanation - Retro Semaphore Solid Segmented Bar */}
               <div className="p-3.5 rounded-2xl bg-[#052631] border border-[#0F5E78] space-y-1.5 text-white">
-                <p className="text-xs font-bold text-white">Grad-CAM Intensity Scale:</p>
+                <p className="text-xs font-bold text-white">{t('gradCamScaleLabel')}</p>
                 <div className="flex h-2.5 rounded-full overflow-hidden border border-[#0F5E78]">
                   <div className="w-1/4 bg-[#073B4C]" title="Low Saliency" />
                   <div className="w-1/4 bg-[#0B6B3A]" title="Mild Activation" />
@@ -240,8 +240,8 @@ export function ExplainableAiSection() {
                   <div className="w-1/4 bg-[#EF476F]" title="High Focus Lesion" />
                 </div>
                 <div className="flex items-center justify-between text-[10px] text-[#CFE2E8] font-mono">
-                  <span>Normal Retina (0.0)</span>
-                  <span>Model Focus / Lesions (1.0)</span>
+                  <span>{t('normalRetinaScale')}</span>
+                  <span>{t('modelFocusScale')}</span>
                 </div>
               </div>
 
@@ -257,13 +257,13 @@ export function ExplainableAiSection() {
         <div className="bg-[#073B4C] border border-[#0F5E78] dark:border-[#146E8C] rounded-3xl p-6 sm:p-8 shadow-xl space-y-6 animate-in fade-in text-white">
           <div className="border-b border-[#0F5E78] pb-4">
             <h3 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
-              <span>SHAP for Community Risk Factors</span>
+              <span>{t('shapSectionTitle')}</span>
               <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-[#FFD166] text-[#073B4C] font-bold">
-                Risk Attribution
+                {t('riskAttributionBadge')}
               </span>
             </h3>
             <p className="text-xs text-[#CFE2E8] mt-1">
-              How patient-reported factors and clinical vitals are mathematically decomposed into risk-increasing and protective weights.
+              {t('shapSectionDesc')}
             </p>
           </div>
 
@@ -273,7 +273,7 @@ export function ExplainableAiSection() {
             <div className="p-5 rounded-2xl bg-[#052631] border border-[#0F5E78] space-y-3">
               <p className="text-xs uppercase tracking-wider text-[#EF476F] font-bold flex items-center gap-1.5">
                 <AlertTriangle className="w-4 h-4 text-[#EF476F]" />
-                Positive Risk Contributors (Elevates Risk)
+                {t('positiveRiskTitle')}
               </p>
 
               <div className="space-y-2 text-xs">
@@ -307,7 +307,7 @@ export function ExplainableAiSection() {
             <div className="p-5 rounded-2xl bg-[#052631] border border-[#0F5E78] space-y-3">
               <p className="text-xs uppercase tracking-wider text-[#FFD166] font-bold flex items-center gap-1.5">
                 <CheckCircle className="w-4 h-4 text-[#0B6B3A]" />
-                Protective Factors (Mitigates Risk)
+                {t('protectiveFactorsTitle')}
               </p>
 
               <div className="space-y-2 text-xs">
@@ -338,10 +338,10 @@ export function ExplainableAiSection() {
         <div className="bg-[#073B4C] border border-[#0F5E78] dark:border-[#146E8C] rounded-3xl p-6 sm:p-8 shadow-xl space-y-6 animate-in fade-in text-white">
           <div className="border-b border-[#0F5E78] pb-4">
             <h3 className="text-lg sm:text-xl font-bold text-white">
-              Why Explainability is Mandatory in Ophthalmic AI
+              {t('blackBoxTitle')}
             </h3>
             <p className="text-xs text-[#CFE2E8] mt-1">
-              Comparing opaque algorithms against VisionXAI transparent clinical workflows.
+              {t('blackBoxSubtitle')}
             </p>
           </div>
 
@@ -349,7 +349,7 @@ export function ExplainableAiSection() {
             <div className="p-5 rounded-2xl bg-[#052631] border border-[#EF476F]/50 space-y-3">
               <div className="flex items-center gap-2 text-[#EF476F] font-bold">
                 <AlertTriangle className="w-4 h-4" />
-                <h4>Conventional Black-Box AI</h4>
+                <h4>{t('conventionalBlackBox')}</h4>
               </div>
               <ul className="space-y-2 text-xs text-[#CFE2E8]">
                 <li className="flex items-start gap-2">
@@ -370,7 +370,7 @@ export function ExplainableAiSection() {
             <div className="p-5 rounded-2xl bg-[#052631] border border-[#FFD166]/50 space-y-3">
               <div className="flex items-center gap-2 text-[#FFD166] font-bold">
                 <ShieldCheck className="w-4 h-4" />
-                <h4>VisionXAI Explainable AI System</h4>
+                <h4>{t('visionxaiSystemTitle')}</h4>
               </div>
               <ul className="space-y-2 text-xs text-[#E0ECEF]">
                 <li className="flex items-start gap-2">

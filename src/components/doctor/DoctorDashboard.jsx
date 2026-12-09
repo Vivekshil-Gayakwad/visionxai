@@ -71,17 +71,17 @@ export function DoctorDashboard({ onOpenEditor, onOpenNotify, onOpenDownload }) 
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="text-[#CFE2E8] text-xs">Assigned Medical Facility:</span>
+              <span className="text-[#CFE2E8] text-xs">{t('assignedMedicalFacility')}</span>
               <strong className="text-white text-xs font-semibold">{doctorHospital}</strong>
             </div>
             <p className="text-[11px] text-[#CFE2E8]/70">
-              Strict isolation active: only receiving diagnostic reports and fundus evaluations for this hospital.
+              {t('hospitalIsolationNote')}
             </p>
           </div>
         </div>
         <div className="px-3.5 py-1.5 rounded-xl text-xs font-bold border border-emerald-600/70 bg-emerald-950/70 text-emerald-300 shrink-0 flex items-center gap-2 shadow-sm">
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span>Strict Hospital Isolation ({filteredPatients.length} Reports)</span>
+          <span>{t('strictHospitalIsolation')} ({filteredPatients.length})</span>
         </div>
       </div>
       
@@ -102,7 +102,7 @@ export function DoctorDashboard({ onOpenEditor, onOpenNotify, onOpenDownload }) 
         <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto">
           <span className="text-xs font-semibold text-[#CFE2E8] flex items-center gap-1 shrink-0">
             <Filter className="w-3.5 h-3.5" />
-            Review Queue:
+            {t('reviewQueueLabel')}
           </span>
           {['All', 'Awaiting Review', 'Reviewed'].map((stage) => (
             <button
@@ -114,7 +114,7 @@ export function DoctorDashboard({ onOpenEditor, onOpenNotify, onOpenDownload }) 
                   : 'bg-[#052631] text-[#CFE2E8] dark:text-[#CFE2E8] hover:text-white border border-[#0F5E78]'
               }`}
             >
-              {stage}
+              {stage === 'All' ? t('allFilter') : stage === 'Awaiting Review' ? t('awaitingReviewFilter') : t('reviewedFilter')}
             </button>
           ))}
         </div>
@@ -137,12 +137,12 @@ export function DoctorDashboard({ onOpenEditor, onOpenNotify, onOpenDownload }) 
           <table className="w-full text-left text-xs">
             <thead className="bg-[#052631]/70 dark:bg-[#00080C]/30 border-b border-[#0F5E78] text-white dark:text-white uppercase tracking-wider font-bold">
               <tr>
-                <th className="py-3.5 px-4">Patient Profile</th>
-                <th className="py-3.5 px-4">ASHA Field Vitals</th>
-                <th className="py-3.5 px-4">Retina Scan & AI DR %</th>
-                <th className="py-3.5 px-4">Specialist Diagnosis & Status</th>
-                <th className="py-3.5 px-4">Dispatch Status</th>
-                <th className="py-3.5 px-4 text-right">Actions</th>
+                <th className="py-3.5 px-4">{t('colPatientProfile')}</th>
+                <th className="py-3.5 px-4">{t('colAshaVitals')}</th>
+                <th className="py-3.5 px-4">{t('colRetinaScanDr')}</th>
+                <th className="py-3.5 px-4">{t('colSpecialistDiagnosis')}</th>
+                <th className="py-3.5 px-4">{t('colDispatchStatus')}</th>
+                <th className="py-3.5 px-4 text-right">{t('colActions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#0F5E78]/30 dark:divide-[#0F5E78] text-[#CFE2E8]">
@@ -212,7 +212,7 @@ export function DoctorDashboard({ onOpenEditor, onOpenNotify, onOpenDownload }) 
                             </div>
                           </div>
                         ) : (
-                          <span className="text-[11px] text-slate-400 italic">No fundus uploaded yet</span>
+                          <span className="text-[11px] text-slate-400 italic">{t('noFundusUploadedYet')}</span>
                         )}
                       </td>
 
@@ -221,7 +221,7 @@ export function DoctorDashboard({ onOpenEditor, onOpenNotify, onOpenDownload }) 
                         {hasDoctor ? (
                           <div className="space-y-1">
                             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#052631] dark:bg-[#00080C]/70 text-[#FFD166] dark:text-[#FFD166] border border-[#0F5E78] inline-block">
-                              {p.doctorReport.healthStatus || 'Laser Advised'}
+                              {p.doctorReport.healthStatus || t('laserAdvised')}
                             </span>
                             <p className="text-[11px] text-white truncate max-w-[170px] font-medium">
                               {p.doctorReport.finalDiagnosis}
@@ -229,7 +229,7 @@ export function DoctorDashboard({ onOpenEditor, onOpenNotify, onOpenDownload }) 
                           </div>
                         ) : (
                           <span className="px-2.5 py-1 rounded-lg bg-amber-950/60 text-amber-300 border border-amber-800 text-[10px] font-bold inline-block">
-                            Pending Doctor Review
+                            {t('pendingDoctorReview')}
                           </span>
                         )}
                       </td>
@@ -239,10 +239,10 @@ export function DoctorDashboard({ onOpenEditor, onOpenNotify, onOpenDownload }) 
                         <div className="space-y-1 text-[11px]">
                           {p.doctorReport?.notifiedViaWhatsapp ? (
                             <span className="flex items-center gap-1 text-emerald-400 font-bold">
-                              <MessageSquare className="w-3.5 h-3.5 text-emerald-400" /> WhatsApp Sent
+                              <MessageSquare className="w-3.5 h-3.5 text-emerald-400" /> {t('whatsappSentBadge')}
                             </span>
                           ) : (
-                            <span className="text-[#CFE2E8]/70">WhatsApp: Pending</span>
+                            <span className="text-[#CFE2E8]/70">{t('whatsappPendingBadge')}</span>
                           )}
                         </div>
                       </td>

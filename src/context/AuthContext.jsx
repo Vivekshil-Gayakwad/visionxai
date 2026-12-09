@@ -47,8 +47,8 @@ export const DEFAULT_STAFF_ACCOUNTS = {
     organizationAddress: 'Civil Hospital Road, Khandala, Satara, Maharashtra 412802',
     experienceYears: 8
   },
-  'dr.arvind@visionxai.org': {
-    email: 'dr.arvind@visionxai.org',
+  'dr.vivek@visionxai.org': {
+    email: 'dr.vivek@visionxai.org',
     mobile: '+91 98220 44912',
     password: 'Doctor2026!',
     name: 'Dr. Vivek Gayakwad, MS',
@@ -192,6 +192,9 @@ export function AuthProvider({ children }) {
           licenseId: res.profile.license_id,
           role: res.profile.role,
           roleTitle: roleTitles[res.profile.role] || res.profile.role,
+          state: res.profile.state || 'Maharashtra',
+          district: res.profile.district || 'Satara',
+          taluka: res.profile.taluka || 'Khandala',
           qualification: res.profile.qualification,
           specialization: res.profile.specialization,
           currentOrganization: res.profile.current_organization,

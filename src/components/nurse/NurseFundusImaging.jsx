@@ -65,6 +65,7 @@ export function NurseFundusImaging({ selectedPatientId, onSelectPatientId, onIma
         multimodalScore: targetPatient.fundusImaging.multimodalScore ?? null,
         imageScore: targetPatient.fundusImaging.imageScore ?? null,
         clinicalScore: targetPatient.fundusImaging.clinicalScore ?? null,
+        xaiRegions: targetPatient.fundusImaging.xaiRegions || [],
         imageUrl: targetPatient.fundusImaging.imageUrl,
       });
       setIsReportGenerated(true);
@@ -132,6 +133,7 @@ export function NurseFundusImaging({ selectedPatientId, onSelectPatientId, onIma
         clinicalScore: drRes.clinical_risk_score ?? null,
         fusionNote: drRes.fusion_note ?? '',
         imageBiomarkers: drRes.image_biomarkers ?? null,
+        xaiRegions: drRes.xai_regions || drRes.image_biomarkers?.xai_regions || [],
         inferenceTimeMs: drRes.inference_time_ms ?? null,
         imageUrl: customImageUri,
       });
@@ -273,7 +275,15 @@ export function NurseFundusImaging({ selectedPatientId, onSelectPatientId, onIma
             <div className="p-3 rounded-xl bg-[#073B4C] text-white border border-[#0F5E78]">
               <span className="text-[10px] text-[#CFE2E8]">Blood Pressure</span>
               <p className="font-bold text-white text-sm font-mono">{targetPatient.vitals?.bloodPressure}</p>
-              <p className="text-[11px] text-[#CFE2E8]">{targetPatient.vitals?.hasHighBp ? 'Hypertensive' : 'Normotensive'}</p>
+              <p className="text-[11px] text-[#CFE2E8]">
+                {(() => {
+                  const bp = String(targetPatient.vitals?.bloodPressure || '');
+                  const parts = bp.match(/(\d+)\s*\/\s*(\d+)/);
+                  const sys = parts ? parseInt(parts[1], 10) : 0;
+                  const dia = parts ? parseInt(parts[2], 10) : 0;
+                  return (targetPatient.vitals?.hasHighBp || sys >= 140 || dia >= 90) ? 'Hypertensive' : 'Normotensive';
+                })()}
+              </p>
             </div>
             <div className="p-3 rounded-xl bg-[#073B4C] text-white border border-[#0F5E78]">
               <span className="text-[10px] text-[#CFE2E8]">ASHA Field Risk</span>
@@ -301,7 +311,7 @@ export function NurseFundusImaging({ selectedPatientId, onSelectPatientId, onIma
             <div className="flex items-center justify-between border-b border-[#0F5E78] pb-3">
               <div className="flex items-center gap-2">
                 <Camera className="w-5 h-5 text-[#FFD166] dark:text-[#FFD166]" />
-                <h3 className="text-base font-bold text-white dark:text-white">Digital Fundus Camera Imaging</h3>
+                <h3 className="text-base font-bold text-white dark:text-white">{t('digitalFundusImagingTitle')}</h3>
               </div>
               {(customImageUri || analysisResult) && (
                 <button
@@ -319,7 +329,7 @@ export function NurseFundusImaging({ selectedPatientId, onSelectPatientId, onIma
             <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/40 text-xs text-blue-800 dark:text-blue-300 flex items-start gap-2">
               <Info className="w-4 h-4 shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
               <span>
-                <strong>Upload required for AI analysis.</strong> Only genuine retinal fundus photographs from a digital fundus camera will be accepted. Non-retinal images are automatically rejected by the optical validation system.
+                {t('uploadRequiredNotice')}
               </span>
             </div>
 
@@ -331,7 +341,7 @@ export function NurseFundusImaging({ selectedPatientId, onSelectPatientId, onIma
                   {uploadedFile ? `✓ ${uploadedFile.name}` : t('uploadFundusPhoto')}
                 </span>
                 <span className="text-[11px] text-[#CFE2E8] dark:text-slate-400">
-                  Accepts: Digital fundus camera photo exports (JPG, PNG, TIFF)
+                  {t('acceptsFundusFormats')}
                 </span>
                 <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
               </label>
@@ -342,7 +352,7 @@ export function NurseFundusImaging({ selectedPatientId, onSelectPatientId, onIma
               <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border-2 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200 flex items-start gap-3 text-xs animate-in fade-in shadow-sm">
                 <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                 <div className="space-y-1">
-                  <p className="font-bold text-rose-900 dark:text-rose-200">Image Rejected</p>
+                  <p className="font-bold text-rose-900 dark:text-rose-200">{t('imageRejectedTitle')}</p>
                   <p className="text-rose-700 dark:text-rose-300 leading-relaxed">{validationError}</p>
                 </div>
               </div>
@@ -417,8 +427,8 @@ export function NurseFundusImaging({ selectedPatientId, onSelectPatientId, onIma
 
               {/* Primary: ETDRS DR Grade — the clinical gold standard */}
               <div className={`p-5 rounded-2xl border-2 text-center space-y-2 shadow-sm ${gradeColors.bg} ${gradeColors.border}`}>
-                <p className="text-[10px] font-extrabold uppercase tracking-widest text-[#CFE2E8]">
-                  ETDRS / ICDR Diabetic Retinopathy Grade
+                <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-700 dark:text-[#CFE2E8]">
+                  {t('etdrsGradeTitle')}
                 </p>
                 <div className={`text-5xl sm:text-6xl font-black font-mono ${gradeColors.text}`}>
                   {analysisResult.drGrade}
@@ -427,12 +437,12 @@ export function NurseFundusImaging({ selectedPatientId, onSelectPatientId, onIma
                   {analysisResult.drSeverity}
                 </div>
                 {analysisResult.icdrLevel && (
-                  <p className="text-[11px] text-[#CFE2E8] dark:text-slate-400 font-mono">
+                  <p className="text-[11px] text-slate-700 dark:text-slate-300 font-mono">
                     {analysisResult.icdrLevel}
                   </p>
                 )}
                 {analysisResult.gradeDescription && (
-                  <p className="text-xs text-[#CFE2E8] leading-relaxed max-w-xs mx-auto">
+                  <p className="text-xs text-slate-700 dark:text-[#CFE2E8] leading-relaxed max-w-xs mx-auto">
                     {analysisResult.gradeDescription}
                   </p>
                 )}
@@ -609,9 +619,9 @@ export function NurseFundusImaging({ selectedPatientId, onSelectPatientId, onIma
                 <BrainCircuit className="w-8 h-8 animate-pulse" />
               </div>
               <div className="space-y-2 max-w-xs">
-                <h3 className="text-base font-bold text-white dark:text-white">Awaiting Retinal AI Analysis</h3>
+                <h3 className="text-base font-bold text-white dark:text-white">{t('awaitingRetinalAiTitle')}</h3>
                 <p className="text-xs text-[#CFE2E8] leading-relaxed">
-                  Upload a <strong>genuine retinal fundus photograph</strong> from a digital fundus camera, then click <strong>"{t('calculateDrBtn')}"</strong>.
+                  <strong>"{t('calculateDrBtn')}"</strong>
                 </p>
                 <div className="p-3 rounded-xl bg-[#052631] dark:bg-[#00080C]/40 border border-[#0F5E78] text-left space-y-1">
                   <p className="text-[10px] font-bold text-[#FFD166] dark:text-[#FFD166] uppercase tracking-wider">AI will return:</p>

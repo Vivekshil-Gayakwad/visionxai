@@ -62,10 +62,10 @@ export function NursePortal({ onBackToHome }) {
           <button
             onClick={openProfileModal}
             className="ml-1 px-3 py-1.5 rounded-xl bg-[#FFD166] hover:bg-[#E5BC5C] text-[#073B4C] font-bold text-xs flex items-center gap-1.5 transition-colors shadow-sm shrink-0"
-            title="View Profile"
+            title={t('viewProfileTitle')}
           >
             <User className="w-3.5 h-3.5" />
-            <span>Profile</span>
+            <span>{t('profileBtn')}</span>
           </button>
         </div>
 

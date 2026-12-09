@@ -218,6 +218,7 @@ export function PatientProvider({ children }) {
       confidence: confidenceStr,
       findings: analysisData?.findings || [],
       findingsSummary: analysisData ? `${severity} (Grade ${drGrade}). ${(analysisData.findings || []).join('; ')}` : '',
+      xaiRegions: analysisData?.xaiRegions || [],
       icdrLevel: analysisData?.icdrLevel || '',
       urgency: analysisData?.urgency || '',
       clinicalAction: analysisData?.clinicalAction || '',
@@ -243,7 +244,7 @@ export function PatientProvider({ children }) {
 
     // Sync to backend DB
     try {
-      await saveFundusData(patientId, {
+      const updatedFromBackend = await saveFundusData(patientId, {
         image_url: customImageUri,
         preset_id: presetId,
         eye_side: 'both',
@@ -251,8 +252,14 @@ export function PatientProvider({ children }) {
         dr_grade: drGrade,
         dr_severity: severity,
         findings: analysisData?.findings || [],
+        xai_regions: analysisData?.xaiRegions || [],
         nurse_name: nurseUser ? `${nurseUser.name} (${nurseUser.licenseId})` : 'Clinic Nurse'
       });
+      if (updatedFromBackend?.ashaRiskAssessment) {
+        setPatients(prev =>
+          prev.map(p => (p.id === patientId ? { ...p, ashaRiskAssessment: updatedFromBackend.ashaRiskAssessment } : p))
+        );
+      }
       setBackendConnected(true);
     } catch (err) {
       console.warn('Backend fundus sync notice:', err.message);

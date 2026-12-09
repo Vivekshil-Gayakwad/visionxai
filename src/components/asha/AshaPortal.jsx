@@ -69,10 +69,10 @@ export function AshaPortal({ onBackToHome }) {
           <button
             onClick={openProfileModal}
             className="px-3 py-1.5 rounded-xl bg-[#FFD166] hover:bg-[#E5BC5C] text-[#073B4C] font-bold text-xs transition-colors flex items-center gap-1.5 shadow-sm shrink-0"
-            title="View Worker Profile"
+            title={t('viewProfileTitle')}
           >
             <User className="w-3.5 h-3.5" />
-            <span>Profile</span>
+            <span>{t('profileBtn')}</span>
           </button>
         </div>
 

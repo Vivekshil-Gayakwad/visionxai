@@ -14,6 +14,9 @@ import sqlite3
 import json
 import uuid
 import re
+import hashlib
+import hmac
+import secrets
 from datetime import datetime
 from typing import Dict, List, Optional, Any
 
@@ -29,9 +32,36 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 DB_PATH = os.environ.get("DATABASE_PATH") or os.path.join(BASE_DIR, "database", "visionxai.db")
 os.makedirs(os.path.dirname(os.path.abspath(DB_PATH)), exist_ok=True)
 
+
+def hash_password(password: str) -> str:
+    """Hash a password using PBKDF2-HMAC-SHA256 with a random 16-byte salt."""
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100000)
+    return f"pbkdf2_sha256${salt}${dk.hex()}"
+
+
+def verify_password(plain_password: str, stored_hash: str) -> bool:
+    """Verify a password against stored PBKDF2 hash (or migrate-safe legacy plaintext)."""
+    if not stored_hash or not plain_password:
+        return False
+    if stored_hash.startswith("pbkdf2_sha256$"):
+        try:
+            _, salt, hex_dk = stored_hash.split("$", 2)
+            dk = hashlib.pbkdf2_hmac("sha256", plain_password.encode("utf-8"), salt.encode("utf-8"), 100000)
+            return hmac.compare_digest(dk.hex(), hex_dk)
+        except Exception:
+            return False
+    return hmac.compare_digest(plain_password, stored_hash)
+
+
 def get_connection():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=30.0)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    try:
+        conn.execute("PRAGMA journal_mode = WAL")
+    except Exception:
+        pass
     return conn
 
 def init_db():
@@ -186,6 +216,14 @@ def init_db():
         cursor.execute("ALTER TABLE dr_reports ADD COLUMN doctor_hospital TEXT DEFAULT ''")
     except Exception:
         pass
+    try:
+        cursor.execute("ALTER TABLE profiles ADD COLUMN district TEXT DEFAULT 'Satara'")
+    except Exception:
+        pass
+    try:
+        cursor.execute("ALTER TABLE profiles ADD COLUMN taluka TEXT DEFAULT 'Khandala'")
+    except Exception:
+        pass
 
     # Seed Pre-Verified Registries (500 records)
     if VERIFIED_REGISTRIES_DATA:
@@ -202,7 +240,7 @@ def init_db():
                     r["organizationAddress"], r["experienceYears"], r["authority"], r["status"]
                 ))
 
-    # Seed Pre-Authorized Clinical Staff Profiles
+    # Seed Pre-Authorized Clinical Staff Profiles (passwords securely PBKDF2-hashed)
     now = datetime.utcnow().isoformat()
     seed_profiles = [
         (
@@ -213,14 +251,16 @@ def init_db():
             "asha",
             "ASH-MH-102",
             "Maharashtra",
+            "Satara",
+            "Khandala",
             "Higher Secondary (12th) + NHM ASHA Modular 1-7 Certified",
             "Community Eye & Chronic Disease Screening",
-            "Shirwal Primary Health Centre (PHC)",
+            "Khandala Sub-District Civil Hospital",
             "Shirwal Rural Sub-Center, Taluka Khandala, Satara, Maharashtra 412801",
             6,
             "",
             "",
-            "Asha2026!",
+            hash_password("Asha2026!"),
             1,
             now,
             now
@@ -233,14 +273,16 @@ def init_db():
             "nurse",
             "RN-MH-9024",
             "Maharashtra",
+            "Satara",
+            "Khandala",
             "B.Sc. Nursing (RN/RM) + Ophthalmic Photography Certified",
             "Digital Retinal Fundus Photography & Patient Dilation",
-            "District Tele-Ophthalmology Hospital",
-            "Civil Hospital Road, Satara Central Hospital, Maharashtra 415001",
+            "Khandala Sub-District Civil Hospital",
+            "Civil Hospital Road, Khandala, Satara, Maharashtra 412802",
             8,
             "",
             "",
-            "Nurse2026!",
+            hash_password("Nurse2026!"),
             1,
             now,
             now
@@ -253,14 +295,16 @@ def init_db():
             "doctor",
             "MCI-REG-44912",
             "Maharashtra",
+            "Satara",
+            "Khandala",
             "MBBS, MS (Ophthalmology), FVRS (Vitreo-Retina Fellow)",
             "Diabetic Retinopathy, Macular Edema & Laser Photocoagulation",
-            "District Tele-Ophthalmology Hospital",
-            "Super-Specialty Eye Wing, Satara Civil Hospital, Maharashtra 415001",
+            "Khandala Sub-District Civil Hospital",
+            "Super-Specialty Eye Wing, Khandala Sub-District Hospital, Satara, Maharashtra 412802",
             14,
             "",
             "",
-            "Doctor2026!",
+            hash_password("Doctor2026!"),
             1,
             now,
             now
@@ -270,17 +314,21 @@ def init_db():
     for prof in seed_profiles:
         cursor.execute("""
         INSERT OR REPLACE INTO profiles (
-            id, email, mobile, full_name, role, license_id, state, qualification,
+            id, email, mobile, full_name, role, license_id, state, district, taluka, qualification,
             specialization, current_organization, organization_address,
             experience_years, id_card_url, profile_photo_url, password_hash,
             is_verified, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, prof)
 
-    # Automatic migration: update existing database rows to Dr. Vivek Gayakwad
+    # Automatic migration: update existing database rows & upgrade any plaintext password hashes
     try:
         cursor.execute("UPDATE profiles SET full_name = 'Dr. Vivek Gayakwad, MS', email = 'dr.vivek@visionxai.org' WHERE id = 'usr_doctor_default' OR full_name LIKE '%Arvind Mehra%'")
         cursor.execute("UPDATE dr_reports SET doctor_name = 'Dr. Vivek Gayakwad, MS' WHERE doctor_name LIKE '%Arvind Mehra%'")
+        cursor.execute("SELECT id, password_hash FROM profiles")
+        for pid, ph in cursor.fetchall():
+            if ph and not ph.startswith("pbkdf2_sha256$"):
+                cursor.execute("UPDATE profiles SET password_hash = ? WHERE id = ?", (hash_password(ph), pid))
     except Exception:
         pass
 
@@ -758,11 +806,11 @@ def register_professional(profile_data: Dict[str, Any]) -> tuple[bool, Optional[
 
     cursor.execute("""
     INSERT INTO profiles (
-        id, email, mobile, full_name, role, license_id, state, qualification,
+        id, email, mobile, full_name, role, license_id, state, district, taluka, qualification,
         specialization, current_organization, organization_address,
         experience_years, id_card_url, profile_photo_url, password_hash,
         is_verified, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
     """, (
         profile_id,
         email,
@@ -771,6 +819,8 @@ def register_professional(profile_data: Dict[str, Any]) -> tuple[bool, Optional[
         role,
         verified_reg["license_id"],
         profile_data.get("state") or verified_reg.get("state", "Maharashtra"),
+        profile_data.get("district") or "Satara",
+        profile_data.get("taluka") or "Khandala",
         profile_data.get("qualification") or verified_reg["qualification"],
         profile_data.get("specialization") or verified_reg["specialization"],
         profile_data.get("current_organization") or verified_reg["current_organization"],
@@ -778,7 +828,7 @@ def register_professional(profile_data: Dict[str, Any]) -> tuple[bool, Optional[
         int(profile_data.get("experience_years") or verified_reg["experience_years"] or 0),
         profile_data.get("id_card_url") or "",
         profile_data.get("profile_photo_url") or "",
-        password,
+        hash_password(password),
         now,
         now
     ))
@@ -878,7 +928,7 @@ def authenticate_professional(identifier: str, password: str, portal_role: str) 
         return False, None, f"Access Denied: Your account is officially registered as an {user_title}. You cannot log in to the {expected_title} Portal. Please select your authorized portal."
 
     # Password Check
-    if profile.get("password_hash") != clean_pass:
+    if not verify_password(clean_pass, profile.get("password_hash") or ""):
         return False, None, "Incorrect password. Please re-enter."
 
     profile.pop("password_hash", None)

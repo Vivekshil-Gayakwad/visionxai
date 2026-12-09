@@ -52,12 +52,33 @@ function MainLayout() {
   const { 
     currentUser,
     authModalOpen, 
+    openAuthModal,
     closeAuthModal, 
     authModalInitialTab, 
     selectedRoleForAuth,
     profileModalOpen,
     closeProfileModal
   } = useAuth();
+
+  const handleSetActiveSection = (sectionId) => {
+    const portalRoleMap = {
+      'asha-portal': 'asha',
+      'nurse-portal': 'nurse',
+      'doctor-portal': 'doctor',
+    };
+    const requiredRole = portalRoleMap[sectionId];
+    if (requiredRole) {
+      if (!currentUser) {
+        openAuthModal('login', requiredRole);
+        return;
+      }
+      if (currentUser.role !== requiredRole) {
+        openAuthModal('login', requiredRole);
+        return;
+      }
+    }
+    setActiveSection(sectionId);
+  };
 
   const handleLoginSuccess = (role) => {
     if (role === 'asha') setActiveSection('asha-portal');
@@ -88,7 +109,7 @@ function MainLayout() {
     } else if (isPortalActive) {
       setActiveSection('home');
     }
-  }, [currentUser]);
+  }, [currentUser, activeSection, isPortalActive]);
 
   // If opening via direct WhatsApp report link, render dedicated Medical Report View
   if (reportPatientId) {
@@ -117,34 +138,34 @@ function MainLayout() {
     <div className="min-h-screen bg-[#0d7192] dark:bg-[#082733] text-white flex flex-col relative transition-colors duration-200 font-sans">
       <div className="relative z-10 flex-1 flex flex-col">
         {/* Main Navbar */}
-        <Navbar activeSection={activeSection} setActiveSection={setActiveSection} />
+        <Navbar activeSection={activeSection} setActiveSection={handleSetActiveSection} />
 
-        {/* Section View Routing - Strictly isolated */}
+        {/* Section View Routing - Strictly isolated & role-guarded */}
         <main className="flex-1">
           {isHeroSection && (
             <Hero 
-              setActiveSection={setActiveSection} 
+              setActiveSection={handleSetActiveSection} 
               initialSlide={heroInitialSlide}
               onSlideChange={handleHeroSlideChange}
             />
           )}
 
-          {activeSection === 'asha-portal' && (
+          {activeSection === 'asha-portal' && currentUser?.role === 'asha' && (
             <AshaPortal onBackToHome={() => setActiveSection('home')} />
           )}
 
-          {activeSection === 'nurse-portal' && (
+          {activeSection === 'nurse-portal' && currentUser?.role === 'nurse' && (
             <NursePortal onBackToHome={() => setActiveSection('home')} />
           )}
 
-          {activeSection === 'doctor-portal' && (
+          {activeSection === 'doctor-portal' && currentUser?.role === 'doctor' && (
             <DoctorPortal onBackToHome={() => setActiveSection('home')} />
           )}
         </main>
 
         {/* Footer shown on all public pages including home */}
         {!isPortalActive && (
-          <Footer setActiveSection={setActiveSection} />
+          <Footer setActiveSection={handleSetActiveSection} />
         )}
       </div>
 

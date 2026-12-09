@@ -60,10 +60,10 @@ export function WorkerProfileModal({ onClose }) {
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-bold text-white leading-tight">
-                Verified Professional Profile
+                {t('verifiedProfProfile')}
               </h2>
               <p className="text-[11px] text-[#CFE2E8] font-medium">
-                Official Clinical Credentials & State Accreditation Dossier
+                {t('officialCredentialsSubtitle')}
               </p>
             </div>
           </div>
@@ -101,7 +101,7 @@ export function WorkerProfileModal({ onClose }) {
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#0B6B3A] text-white border border-[#0B6B3A] flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3 text-white" />
-                  State Council Verified
+                  {t('stateCouncilVerified')}
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#073B4C] text-[#CFE2E8] border border-[#0F5E78]">
                   {currentUser.state || 'Maharashtra'}
@@ -117,7 +117,7 @@ export function WorkerProfileModal({ onClose }) {
               </p>
 
               <p className="text-[11px] text-[#CFE2E8] font-mono">
-                Official License ID: <span className="font-bold text-white">{currentUser.licenseId}</span>
+                {t('officialLicenseId')} <span className="font-bold text-white">{currentUser.licenseId}</span>
               </p>
             </div>
           </div>
@@ -129,7 +129,7 @@ export function WorkerProfileModal({ onClose }) {
             <div className="p-3.5 rounded-xl bg-[#052631] border border-[#0F5E78] space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#FFD166] flex items-center gap-1.5">
                 <GraduationCap className="w-3.5 h-3.5 text-[#FFD166]" />
-                Qualification & Degrees
+                {t('qualificationDegrees')}
               </span>
               <p className="text-xs font-semibold text-white leading-snug">
                 {currentUser.qualification || 'Official Medical Accreditation'}
@@ -140,7 +140,7 @@ export function WorkerProfileModal({ onClose }) {
             <div className="p-3.5 rounded-xl bg-[#052631] border border-[#0F5E78] space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#FFD166] flex items-center gap-1.5">
                 <Briefcase className="w-3.5 h-3.5 text-[#FFD166]" />
-                Specialization / Domain
+                {t('specializationDomain')}
               </span>
               <p className="text-xs font-semibold text-white leading-snug">
                 {currentUser.specialization || 'Diabetic Retinopathy & Eye Care'}
@@ -151,7 +151,7 @@ export function WorkerProfileModal({ onClose }) {
             <div className="p-3.5 rounded-xl bg-[#052631] border border-[#0F5E78] space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#FFD166] flex items-center gap-1.5">
                 <Building2 className="w-3.5 h-3.5 text-[#FFD166]" />
-                Current Organization
+                {t('currentOrganization')}
               </span>
               <p className="text-xs font-semibold text-white leading-snug">
                 {currentUser.currentOrganization || 'District Tele-Ophthalmology Hospital'}
@@ -162,7 +162,7 @@ export function WorkerProfileModal({ onClose }) {
             <div className="p-3.5 rounded-xl bg-[#052631] border border-[#0F5E78] space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#FFD166] flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-[#FFD166]" />
-                Professional Experience
+                {t('professionalExperience')}
               </span>
               <p className="text-xs font-semibold text-white leading-snug">
                 {currentUser.experienceYears ? `${currentUser.experienceYears} Years Clinical Practice` : 'Accredited Healthcare Service'}
@@ -173,7 +173,7 @@ export function WorkerProfileModal({ onClose }) {
             <div className="sm:col-span-2 p-3.5 rounded-xl bg-[#052631] border border-[#0F5E78] space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#FFD166] flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-[#FFD166]" />
-                Workplace Address & State
+                {t('workplaceAddressState')}
               </span>
               <p className="text-xs font-medium text-white leading-snug">
                 {currentUser.organizationAddress || 'Civil Hospital Road, Satara District, Maharashtra'}
@@ -185,7 +185,7 @@ export function WorkerProfileModal({ onClose }) {
             <div className="p-3.5 rounded-xl bg-[#052631] border border-[#0F5E78] space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#FFD166] flex items-center gap-1.5">
                 <Mail className="w-3.5 h-3.5 text-[#FFD166]" />
-                Official Email
+                {t('officialEmail')}
               </span>
               <p className="text-xs font-mono font-medium text-white truncate">
                 {currentUser.email}
@@ -196,7 +196,7 @@ export function WorkerProfileModal({ onClose }) {
             <div className="p-3.5 rounded-xl bg-[#052631] border border-[#0F5E78] space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#FFD166] flex items-center gap-1.5">
                 <Phone className="w-3.5 h-3.5 text-[#FFD166]" />
-                Registered Mobile Number
+                {t('registeredMobile')}
               </span>
               <p className="text-xs font-mono font-medium text-white">
                 {currentUser.mobile || '+91 98220 XXXXX'}
@@ -210,10 +210,10 @@ export function WorkerProfileModal({ onClose }) {
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-white flex items-center gap-2">
                 <Award className="w-4 h-4 text-[#FFD166]" />
-                Official Professional ID Card / Accreditation Document
+                {t('officialIdCardDoc')}
               </span>
               <span className="text-[10px] text-white font-bold flex items-center gap-1 bg-[#0B6B3A] px-2 py-0.5 rounded-full">
-                <ShieldCheck className="w-3.5 h-3.5 text-white" /> Verified On File
+                <ShieldCheck className="w-3.5 h-3.5 text-white" /> {t('verifiedOnFile')}
               </span>
             </div>
 

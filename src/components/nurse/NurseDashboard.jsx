@@ -79,18 +79,18 @@ export function NurseDashboard({ onStartImaging }) {
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="text-[#CFE2E8]">Assigned Hospital Chair:</span>
+              <span className="text-[#CFE2E8]">{t('assignedHospitalChair')}</span>
               <strong className="text-white font-semibold">{nurseHospital}</strong>
             </div>
             <p className="text-[11px] text-[#CFE2E8]/70">
-              Only receiving appointments scheduled for this hospital facility.
+              {t('hospitalIsolationNote')}
             </p>
           </div>
         </div>
 
         <div className="px-3.5 py-2 rounded-xl text-xs font-bold border border-emerald-600/70 bg-emerald-950/70 text-emerald-300 shrink-0 flex items-center gap-2 shadow-sm">
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span>Strict Hospital Isolation ({filteredPatients.length} Active Appointments)</span>
+          <span>{t('strictHospitalIsolation')} ({filteredPatients.length})</span>
         </div>
       </div>
       
@@ -111,7 +111,7 @@ export function NurseDashboard({ onStartImaging }) {
         <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto">
           <span className="text-xs font-semibold text-[#CFE2E8] flex items-center gap-1 shrink-0">
             <Filter className="w-3.5 h-3.5" />
-            Queue Status:
+            {t('queueStatusLabel')}
           </span>
           {['All', 'Pending Imaging', 'Imaged'].map((mode) => (
             <button
@@ -123,7 +123,7 @@ export function NurseDashboard({ onStartImaging }) {
                   : 'bg-[#052631] text-[#CFE2E8] dark:text-[#CFE2E8] hover:text-white border border-[#0F5E78]'
               }`}
             >
-              {mode}
+              {mode === 'All' ? t('allFilter') : mode === 'Pending Imaging' ? t('pendingImagingFilter') : t('imagedFilter')}
             </button>
           ))}
         </div>
@@ -146,12 +146,12 @@ export function NurseDashboard({ onStartImaging }) {
           <table className="w-full text-left text-xs">
             <thead className="bg-[#052631]/70 dark:bg-[#00080C]/30 border-b border-[#0F5E78] text-white dark:text-white uppercase tracking-wider font-bold">
               <tr>
-                <th className="py-3.5 px-4">Patient Profile</th>
-                <th className="py-3.5 px-4">ASHA Risk Assessment</th>
-                <th className="py-3.5 px-4">Appointment Schedule</th>
-                <th className="py-3.5 px-4">Fundus Retinal Scan</th>
-                <th className="py-3.5 px-4">AI DR % Calculation</th>
-                <th className="py-3.5 px-4 text-right">Actions</th>
+                <th className="py-3.5 px-4">{t('colPatientProfile')}</th>
+                <th className="py-3.5 px-4">{t('colAshaRisk')}</th>
+                <th className="py-3.5 px-4">{t('colAppointmentSchedule')}</th>
+                <th className="py-3.5 px-4">{t('colFundusScan')}</th>
+                <th className="py-3.5 px-4">{t('colAiDrCalc')}</th>
+                <th className="py-3.5 px-4 text-right">{t('colActions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#0F5E78]/30 dark:divide-[#0F5E78] text-[#CFE2E8]">

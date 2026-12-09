@@ -93,7 +93,34 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
   };
 
   // Handle Live AI Risk Prediction (Tier 1 Trained XGBoost Machine Learning Model)
+  const validateFormInputs = (requireNameMobile = false) => {
+    if (requireNameMobile) {
+      if (!name.trim()) return 'Please provide patient full name.';
+      const cleanDigits = (mobile || '').replace(/\D/g, '');
+      if (cleanDigits.length < 10) return 'Please provide a valid 10-digit mobile number.';
+    }
+    if (age !== '') {
+      const a = parseInt(age, 10);
+      if (isNaN(a) || a < 1 || a > 120) return 'Age must be between 1 and 120 years.';
+    }
+    if (hba1c !== '') {
+      const h = parseFloat(hba1c);
+      if (isNaN(h) || h < 4.0 || h > 16.0) return 'HbA1c level must be between 4.0% and 16.0%.';
+    }
+    if (diabetesYears !== '') {
+      const d = parseInt(diabetesYears, 10);
+      if (isNaN(d) || d < 0 || d > 60) return 'Diabetes duration must be between 0 and 60 years.';
+    }
+    return null;
+  };
+
   const handlePredictRisk = async () => {
+    const valErr = validateFormInputs(false);
+    if (valErr) {
+      setBackendError(valErr);
+      return;
+    }
+
     setIsPredicting(true);
     setBackendError(null);
     setPredictionResult(null);
@@ -171,10 +198,12 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
   // Submit and Save Record
   const handleSavePatient = async (e) => {
     e.preventDefault();
-    if (!name.trim() || !mobile.trim()) {
-      alert('Please provide patient name and mobile number.');
+    const valErr = validateFormInputs(true);
+    if (valErr) {
+      setBackendError(valErr);
       return;
     }
+    setBackendError(null);
 
     const resolvedVillage = getResolvedVillage();
 
@@ -223,12 +252,19 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
           <div className="border-b border-[#0F5E78] pb-4">
             <h2 className="text-xl font-bold text-white dark:text-white flex items-center gap-2">
               <UserPlus className="w-5 h-5 text-[#FFD166] dark:text-[#FFD166]" />
-              <span>{t('patientDemographics')} & Clinical Input</span>
+              <span>{t('patientDemographics')} {t('clinicalInputSuffix')}</span>
             </h2>
             <p className="text-xs text-[#CFE2E8] mt-1">
-              Record demographics, glycemic factors, and ocular symptoms for AI risk analysis.
+              {t('recordSurveySubtitle')}
             </p>
           </div>
+
+          {backendError && (
+            <div className="p-3.5 rounded-2xl bg-rose-950/70 border border-rose-500 text-rose-200 text-xs flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+              <span className="font-semibold">{backendError}</span>
+            </div>
+          )}
 
           {/* 1. Demographics Section */}
           <div className="space-y-4">
@@ -238,7 +274,7 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
                 <span>{t('patientDemographics')}</span>
               </p>
               <span className="text-[10px] text-[#CFE2E8] font-mono">
-                Jurisdiction: {ashaTaluka}, {ashaDistrict} (MH)
+                {t('jurisdictionLabel')}: {ashaTaluka}, {ashaDistrict} (MH)
               </span>
             </div>
 
@@ -247,12 +283,12 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
               <div className="flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-[#FFD166] shrink-0" />
                 <div>
-                  <p className="text-[10px] text-[#CFE2E8]">Assigned ASHA Jurisdiction</p>
-                  <p className="font-bold text-white text-xs">{ashaTaluka} Taluka, {ashaDistrict} District (Maharashtra)</p>
+                  <p className="text-[10px] text-[#CFE2E8]">{t('assignedAshaJurisdiction')}</p>
+                  <p className="font-bold text-white text-xs">{ashaTaluka}, {ashaDistrict} (Maharashtra)</p>
                 </div>
               </div>
               <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#073B4C] text-[#FFD166] border border-[#0F5E78] shrink-0">
-                Taluka Jurisdiction
+                {t('talukaJurisdictionBadge')}
               </span>
             </div>
 
@@ -314,7 +350,7 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
               {/* Village Dropdown strictly for ASHA Worker's Assigned Taluka */}
               <div>
                 <label className="block font-semibold text-[#CFE2E8] mb-1">
-                  Village ({ashaTaluka}) <span className="text-rose-500">*</span>
+                  {t('village')} ({ashaTaluka}) <span className="text-rose-500">*</span>
                 </label>
                 <select
                   value={village}
@@ -713,9 +749,9 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
               <BrainCircuit className="w-8 h-8 animate-pulse" />
             </div>
             <div className="space-y-1 max-w-xs">
-              <h3 className="text-base font-bold text-white dark:text-white">Awaiting Risk Stratification</h3>
+              <h3 className="text-base font-bold text-white dark:text-white">{t('awaitingRiskTitle')}</h3>
               <p className="text-xs text-[#CFE2E8] leading-relaxed">
-                Fill in the clinical survey factors and click <strong>"{t('predictRiskBtn')}"</strong> to generate patient risk categories and hospital referral slots.
+                {t('awaitingRiskDesc')}
               </p>
             </div>
           </div>
