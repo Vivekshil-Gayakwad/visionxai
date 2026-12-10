@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { usePatients } from '../../context/PatientContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { AshaDashboard } from './AshaDashboard';
 import { AshaRegisterPatient } from './AshaRegisterPatient';
@@ -14,9 +15,14 @@ import {
 
 export function AshaPortal({ onBackToHome }) {
   const { currentUser, openProfileModal } = useAuth();
+  const { refreshPatients } = usePatients();
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState('register');
   const [selectedPatientForDetail, setSelectedPatientForDetail] = useState(null);
+
+  useEffect(() => {
+    refreshPatients();
+  }, [refreshPatients, currentUser?.id]);
 
   const handlePatientRegistered = (newPatient) => {
     setSelectedPatientForDetail(newPatient);
@@ -62,7 +68,7 @@ export function AshaPortal({ onBackToHome }) {
               <span>{currentUser?.name || t('ashaTitle')}</span>
             </p>
             <p className="text-[11px] text-[#CFE2E8] font-mono">
-              ID: {currentUser?.licenseId || 'ASH-MH-102'} • {currentUser?.state || 'Maharashtra'}
+              ID: {currentUser?.licenseId || 'ASH-MH-102'} • {currentUser?.taluka || 'Khandala'}, {currentUser?.district || 'Satara'} ({currentUser?.state || 'Maharashtra'})
             </p>
           </div>
 

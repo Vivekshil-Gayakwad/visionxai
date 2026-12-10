@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { usePatients } from '../../context/PatientContext';
+import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { getHospitalsForTaluka, isPatientInStaffTaluka } from '../../lib/maharashtraData';
 import { 
   Search, 
   Filter, 
@@ -20,19 +22,48 @@ import {
 } from 'lucide-react';
 
 export function AshaDashboard({ selectedPatient, setSelectedPatient, onSwitchToRegister }) {
-  const { patients, getAnalytics, bookHospitalAppointment, deletePatient } = usePatients();
+  const { patients, bookHospitalAppointment, deletePatient } = usePatients();
+  const { currentUser } = useAuth();
   const { t } = useLanguage();
   
+  const ashaDistrict = currentUser?.district || 'Satara';
+  const ashaTaluka = currentUser?.taluka || 'Khandala';
+
+  const talukaHospitals = useMemo(() => {
+    const base = getHospitalsForTaluka(ashaDistrict, ashaTaluka);
+    const workerOrg = (currentUser?.currentOrganization || '').trim();
+    if (workerOrg && !base.some(h => h.name.toLowerCase() === workerOrg.toLowerCase())) {
+      return [{ id: 'HOSP-ASSIGNED-ORG', name: workerOrg }, ...base];
+    }
+    return base;
+  }, [ashaDistrict, ashaTaluka, currentUser?.currentOrganization]);
+
   const [searchTerm, setSearchTerm] = useState('');
   const [riskFilter, setRiskFilter] = useState('All'); // 'All' | 'High' | 'Moderate' | 'Low'
   const [bookingDate, setBookingDate] = useState('');
-  const [bookingHospital, setBookingHospital] = useState('District Tele-Ophthalmology Center');
+  const [bookingHospital, setBookingHospital] = useState(() => {
+    const workerOrg = (currentUser?.currentOrganization || '').trim();
+    return workerOrg || getHospitalsForTaluka(ashaDistrict, ashaTaluka)[0]?.name || 'Khandala Sub-District Civil Hospital';
+  });
   const [bookingSuccess, setBookingSuccess] = useState(false);
 
-  const analytics = getAnalytics();
+  useEffect(() => {
+    const workerOrg = (currentUser?.currentOrganization || '').trim();
+    const matched = talukaHospitals.find(h => h.name.toLowerCase() === workerOrg.toLowerCase());
+    setBookingHospital(matched?.name || talukaHospitals[0]?.name || `${ashaTaluka} Sub-District Civil Hospital`);
+  }, [ashaDistrict, ashaTaluka, currentUser?.currentOrganization, talukaHospitals]);
+
+  // Jurisdiction-scoped patients
+  const talukaPatients = patients.filter((p) => isPatientInStaffTaluka(p, currentUser));
+  const analytics = {
+    total: talukaPatients.length,
+    highRisk: talukaPatients.filter(p => p.ashaRiskAssessment?.riskCategory === 'High' || p.ashaRiskAssessment?.riskLevel === 'High').length,
+    moderateRisk: talukaPatients.filter(p => p.ashaRiskAssessment?.riskCategory === 'Moderate' || p.ashaRiskAssessment?.riskLevel === 'Moderate').length,
+    referred: talukaPatients.filter(p => p.appointmentDate || p.status?.includes('Appointment') || p.status?.includes('Referred')).length,
+  };
 
   // Filter patients
-  const filteredPatients = patients.filter((p) => {
+  const filteredPatients = talukaPatients.filter((p) => {
     const matchesSearch = 
       p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       p.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -536,9 +567,11 @@ export function AshaDashboard({ selectedPatient, setSelectedPatient, onSwitchToR
                         onChange={(e) => setBookingHospital(e.target.value)}
                         className="w-full px-3 py-1.5 rounded-xl glass-input text-white text-xs bg-[#052631]"
                       >
-                        <option value="District Tele-Ophthalmology Center">District Tele-Ophthalmology Center</option>
-                        <option value="Sub-District Eye Hospital, Wani">Sub-District Eye Hospital, Wani</option>
-                        <option value="Apex AIIMS Tele-Retina Wing">Apex AIIMS Tele-Retina Wing</option>
+                        {talukaHospitals.map((h) => (
+                          <option key={h.id} value={h.name} className="bg-[#073B4C] text-white">
+                            {h.name}
+                          </option>
+                        ))}
                       </select>
                     </div>
                   </div>

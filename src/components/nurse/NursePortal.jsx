@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { usePatients } from '../../context/PatientContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { NurseDashboard } from './NurseDashboard';
 import { NurseFundusImaging } from './NurseFundusImaging';
@@ -13,9 +14,14 @@ import {
 
 export function NursePortal({ onBackToHome }) {
   const { currentUser, openProfileModal } = useAuth();
+  const { refreshPatients } = usePatients();
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState('imaging');
   const [selectedPatientIdForImaging, setSelectedPatientIdForImaging] = useState(null);
+
+  useEffect(() => {
+    refreshPatients();
+  }, [refreshPatients, currentUser?.id]);
 
   const handleStartImagingForPatient = (patientId) => {
     setSelectedPatientIdForImaging(patientId);
@@ -57,7 +63,9 @@ export function NursePortal({ onBackToHome }) {
               <BadgeCheck className="w-4 h-4 text-[#FFD166] dark:text-[#FFD166]" />
               <span>{currentUser?.name || t('nurseTitle')}</span>
             </p>
-            <p className="text-[11px] text-[#CFE2E8] font-mono">ID: {currentUser?.licenseId || 'RN-9024'} • {currentUser?.state || 'Maharashtra'}</p>
+            <p className="text-[11px] text-[#CFE2E8] font-mono">
+              ID: {currentUser?.licenseId || 'RN-MH-9024'} • {currentUser?.taluka || 'Khandala'}, {currentUser?.district || 'Satara'} ({currentUser?.state || 'Maharashtra'})
+            </p>
           </div>
           <button
             onClick={openProfileModal}

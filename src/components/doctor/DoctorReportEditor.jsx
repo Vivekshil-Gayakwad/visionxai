@@ -3,6 +3,7 @@ import { usePatients } from '../../context/PatientContext';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { renderGradCamToCanvas } from '../../lib/aiEngine';
+import { isPatientInStaffHospital } from '../../lib/maharashtraData';
 import { 
   FileEdit, 
   Save, 
@@ -22,12 +23,10 @@ export function DoctorReportEditor({ patientId, onSelectPatientId, onOpenNotify,
   const { currentUser } = useAuth();
   const { t } = useLanguage();
 
-  const doctorHospital = currentUser?.currentOrganization || 'District Tele-Ophthalmology Hospital';
+  const doctorHospital = currentUser?.currentOrganization || 'Khandala Sub-District Civil Hospital';
 
-  // Strict Hospital Isolation: Doctor only receives reports and patients for their hospital
-  const displayPatients = patients.filter((p) => {
-    return (p.hospitalName || '').toLowerCase().trim() === doctorHospital.toLowerCase().trim();
-  });
+  // Hospital & jurisdiction match: Doctor receives reports and patients for their hospital
+  const displayPatients = patients.filter((p) => isPatientInStaffHospital(p, currentUser));
 
   const currentPatient = displayPatients.find(p => p.id === patientId) || displayPatients[0];
 
@@ -47,7 +46,7 @@ export function DoctorReportEditor({ patientId, onSelectPatientId, onOpenNotify,
   // Reviewing Doctor Credentials (Editable for full clinical customization)
   const [doctorName, setDoctorName] = useState(() => currentUser?.name || 'Dr. Vivek Gayakwad, MS');
   const [doctorLicense, setDoctorLicense] = useState(() => currentUser?.licenseId || 'MCI-REG-44912');
-  const [doctorHospitalName, setDoctorHospitalName] = useState(() => doctorHospital || 'District Tele-Ophthalmology Hospital');
+  const [doctorHospitalName, setDoctorHospitalName] = useState(() => doctorHospital || 'Khandala Sub-District Civil Hospital');
 
   // Grad-CAM Canvas
   const [showLesionBoxes, setShowLesionBoxes] = useState(true);

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { usePatients } from '../../context/PatientContext';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { isPatientInStaffHospital } from '../../lib/maharashtraData';
 import { 
   Search, 
   Filter, 
@@ -29,9 +30,8 @@ export function NurseDashboard({ onStartImaging }) {
   const [selectedPatientForModal, setSelectedPatientForModal] = useState(null);
 
   const filteredPatients = patients.filter((p) => {
-    // Strict Hospital Isolation: Nurse only receives appointments booked for this specific hospital
-    const matchHospital = (p.hospitalName || '').toLowerCase().trim() === nurseHospital.toLowerCase().trim();
-    if (!matchHospital) return false;
+    // Hospital & jurisdiction match: exact hospital match, or same Taluka/District walk-ins
+    if (!isPatientInStaffHospital(p, currentUser)) return false;
 
     const matchesSearch = 
       p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||

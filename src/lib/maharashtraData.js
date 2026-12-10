@@ -297,6 +297,33 @@ export function getHospitalsForTaluka(district = 'Satara', taluka = 'Khandala') 
 }
 
 /**
+ * Checks whether a patient belongs to the same Taluka & District as a healthcare worker.
+ */
+export function isPatientInStaffTaluka(patient, staffUser) {
+  if (!patient || !staffUser) return true;
+  const staffDist = (staffUser.district || '').toLowerCase().trim();
+  const staffTal = (staffUser.taluka || '').toLowerCase().trim();
+  const pDist = (patient.district || patient.vitals?.district || '').toLowerCase().trim();
+  const pTal = (patient.taluka || patient.vitals?.taluka || '').toLowerCase().trim();
+  if (!staffDist || !staffTal || !pDist || !pTal) return true;
+  return pDist === staffDist && pTal === staffTal;
+}
+
+/**
+ * Checks strict hospital assignment for Nurse & Doctor queues, falling back to same
+ * Taluka & District only when no specific hospital was recorded on the patient dossier.
+ */
+export function isPatientInStaffHospital(patient, staffUser) {
+  if (!patient) return false;
+  const staffHosp = (staffUser?.currentOrganization || 'Khandala Sub-District Civil Hospital').toLowerCase().trim();
+  const pHosp = (patient.hospitalName || patient.hospital_name || '').toLowerCase().trim();
+  if (pHosp) {
+    return pHosp === staffHosp;
+  }
+  return isPatientInStaffTaluka(patient, staffUser);
+}
+
+/**
  * Returns villages for a taluka. If custom taluka, generates realistic village cohort.
  */
 export function getVillagesForTaluka(district = 'Satara', taluka = 'Khandala') {

@@ -801,7 +801,7 @@ def view_patient_report_html(patient_id: str, request: Request):
     else:
         doc_display_name = html.escape(raw_doc_name)
         doc_license = html.escape(str(doc_report.get("doctor_license") or "MCI-REG-44912"))
-    doc_hospital = html.escape(str(patient.get("hospital_name") or doc_report.get("doctor_hospital") or "District Tele-Ophthalmology Hospital"))
+    doc_hospital = html.escape(str(patient.get("hospital_name") or doc_report.get("doctor_hospital") or "Khandala Sub-District Civil Hospital"))
 
     safe_patient_id = html.escape(str(patient.get('id', patient_id)))
     safe_patient_name = html.escape(str(patient.get('name', '')))

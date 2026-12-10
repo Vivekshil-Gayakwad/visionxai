@@ -3,6 +3,7 @@ import { usePatients } from '../../context/PatientContext';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { predictDRImage, predictRiskApi } from '../../lib/api';
+import { isPatientInStaffHospital } from '../../lib/maharashtraData';
 import {
   Camera,
   Upload,
@@ -31,11 +32,9 @@ export function NurseFundusImaging({ selectedPatientId, onSelectPatientId, onIma
   const { currentUser } = useAuth();
   const { t } = useLanguage();
 
-  // Strict Hospital Isolation: Only receive appointments scheduled for this nurse's hospital
+  // Hospital & jurisdiction match: Nurse receives appointments booked for this hospital
   const nurseHospital = currentUser?.currentOrganization || 'Khandala Sub-District Civil Hospital';
-  const displayPatients = patients.filter(p => {
-    return (p.hospitalName || '').toLowerCase().trim() === nurseHospital.toLowerCase().trim();
-  });
+  const displayPatients = patients.filter(p => isPatientInStaffHospital(p, currentUser));
 
   const targetPatient = displayPatients.find(p => p.id === selectedPatientId) || displayPatients[0];
 

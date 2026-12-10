@@ -154,7 +154,10 @@ export function WorkerProfileModal({ onClose }) {
                 {t('currentOrganization')}
               </span>
               <p className="text-xs font-semibold text-white leading-snug">
-                {currentUser.currentOrganization || 'District Tele-Ophthalmology Hospital'}
+                {currentUser.currentOrganization || 'Khandala Sub-District Civil Hospital'}
+              </p>
+              <p className="text-[10px] text-[#CFE2E8] font-mono">
+                {currentUser.taluka || 'Khandala'} Taluka, {currentUser.district || 'Satara'} District ({currentUser.state || 'Maharashtra'})
               </p>
             </div>
 

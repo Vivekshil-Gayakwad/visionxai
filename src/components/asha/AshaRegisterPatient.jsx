@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { usePatients } from '../../context/PatientContext';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -31,28 +31,59 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
   const { currentUser } = useAuth();
   const { t } = useLanguage();
 
-  // ASHA Worker Assigned Jurisdiction (Fixed to logged-in ASHA worker's taluka & district)
+  // ASHA Worker Assigned Jurisdiction (Reactive to logged-in ASHA worker's state, district & taluka)
+  const ashaState = currentUser?.state || 'Maharashtra';
   const ashaDistrict = currentUser?.district || 'Satara';
   const ashaTaluka = currentUser?.taluka || 'Khandala';
 
   // Village list strictly for ASHA worker's selected taluka
-  const [villageList] = useState(() => getVillagesForTaluka(ashaDistrict, ashaTaluka));
+  const villageList = useMemo(
+    () => getVillagesForTaluka(ashaDistrict, ashaTaluka),
+    [ashaDistrict, ashaTaluka]
+  );
   const [village, setVillage] = useState(() => getVillagesForTaluka(ashaDistrict, ashaTaluka)[0] || 'Shirwal');
   const [customVillage, setCustomVillage] = useState('');
   const [houseNo, setHouseNo] = useState('');
 
-  // 10 Hospitals for ASHA worker's taluka (sorted descending by available seats)
-  const [hospitalList] = useState(() => getHospitalsForTaluka(ashaDistrict, ashaTaluka));
+  // Hospitals for ASHA worker's taluka (prioritizing ASHA's own hospital if custom)
+  const hospitalList = useMemo(() => {
+    const base = getHospitalsForTaluka(ashaDistrict, ashaTaluka);
+    const workerOrg = (currentUser?.currentOrganization || '').trim();
+    if (workerOrg && !base.some(h => h.name.toLowerCase() === workerOrg.toLowerCase())) {
+      return [
+        {
+          id: 'HOSP-ASSIGNED-ORG',
+          name: workerOrg,
+          district: ashaDistrict,
+          taluka: ashaTaluka,
+          type: 'Assigned Facility',
+          availableSeats: 28,
+          totalSeats: 30,
+          isTopRecommended: true
+        },
+        ...base
+      ];
+    }
+    return base;
+  }, [ashaDistrict, ashaTaluka, currentUser?.currentOrganization]);
+
   const [appointmentDate, setAppointmentDate] = useState(() => {
-    // Default to tomorrow for convenient triage scheduling
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     return tomorrow.toISOString().split('T')[0];
   });
   const [hospitalName, setHospitalName] = useState(() => {
-    const list = getHospitalsForTaluka(ashaDistrict, ashaTaluka);
-    return list[0]?.name || 'Khandala Sub-District Civil Hospital';
+    const workerOrg = (currentUser?.currentOrganization || '').trim();
+    return workerOrg || getHospitalsForTaluka(ashaDistrict, ashaTaluka)[0]?.name || 'Khandala Sub-District Civil Hospital';
   });
+
+  // Keep village & hospital selection synchronized whenever a different ASHA worker logs in
+  useEffect(() => {
+    setVillage(villageList[0] || 'Shirwal');
+    const workerOrg = (currentUser?.currentOrganization || '').trim();
+    const matchedOrg = hospitalList.find(h => h.name.toLowerCase() === workerOrg.toLowerCase());
+    setHospitalName(matchedOrg?.name || hospitalList[0]?.name || `${ashaTaluka} Sub-District Civil Hospital`);
+  }, [ashaDistrict, ashaTaluka, currentUser?.currentOrganization, villageList, hospitalList]);
 
   // Patient Demographics (initially empty)
   const [name, setName] = useState('');
@@ -132,7 +163,7 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
       age: age || '50',
       gender,
       mobile: mobile || 'N/A',
-      state: 'Maharashtra',
+      state: ashaState,
       district: ashaDistrict,
       taluka: ashaTaluka,
       village: resolvedVillage,
@@ -212,7 +243,7 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
       age: age || '45',
       gender,
       mobile,
-      state: 'Maharashtra',
+      state: ashaState,
       district: ashaDistrict,
       taluka: ashaTaluka,
       village: resolvedVillage,
@@ -676,58 +707,63 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
             </div>
 
             {/* Hospital Referral & Appointment Booking Form */}
-            {predictionResult.needsHospitalReferral && (
-              <div className="p-4 rounded-2xl bg-[#052631] text-white border border-[#0F5E78] space-y-3">
-                <div className="flex items-center gap-2 text-xs font-bold text-white">
+            <div className="p-4 rounded-2xl bg-[#052631] text-white border border-[#0F5E78] space-y-3">
+              <div className="flex items-center justify-between gap-2 text-xs font-bold text-white">
+                <div className="flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-[#FFD166]" />
                   <span>{t('bookAppointment')}</span>
                 </div>
+                {!predictionResult.needsHospitalReferral && (
+                  <span className="text-[10px] px-2 py-0.5 rounded bg-[#073B4C] text-[#CFE2E8] border border-[#0F5E78]">
+                    Routine / Preventive
+                  </span>
+                )}
+              </div>
 
-                <div className="grid grid-cols-1 gap-2.5 text-xs">
-                  <div>
-                    <label className="block text-[11px] text-[#CFE2E8] mb-1">{t('appointmentDate')}</label>
-                    <input
-                      type="date"
-                      value={appointmentDate}
-                      onChange={(e) => setAppointmentDate(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-[#0F5E78] bg-[#073B4C] text-white text-xs focus:outline-none focus:ring-2 focus:ring-[#FFD166]"
-                      required
-                    />
+              <div className="grid grid-cols-1 gap-2.5 text-xs">
+                <div>
+                  <label className="block text-[11px] text-[#CFE2E8] mb-1">{t('appointmentDate')}</label>
+                  <input
+                    type="date"
+                    value={appointmentDate}
+                    onChange={(e) => setAppointmentDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-[#0F5E78] bg-[#073B4C] text-white text-xs focus:outline-none focus:ring-2 focus:ring-[#FFD166]"
+                    required
+                  />
+                </div>
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-[11px] text-[#CFE2E8] font-semibold">{t('hospitalCenter')}</label>
+                    <span className="text-[10px] text-[#FFD166] font-mono">{hospitalList.length} Hospitals Available</span>
                   </div>
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="block text-[11px] text-[#CFE2E8] font-semibold">{t('hospitalCenter')}</label>
-                      <span className="text-[10px] text-[#FFD166] font-mono">10 Hospitals Available</span>
-                    </div>
-                    <select
-                      value={hospitalName}
-                      onChange={(e) => setHospitalName(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-[#0F5E78] bg-[#073B4C] text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#FFD166]"
-                    >
-                      {hospitalList.map((h, idx) => (
-                        <option key={h.id} value={h.name} className="bg-[#073B4C] text-white py-1">
-                          {idx === 0 
-                            ? `⭐ [TOP RECOMMENDATION - MOST SEATS: ${h.availableSeats}/${h.totalSeats}] ${h.name}`
-                            : `${h.name} (${h.availableSeats}/${h.totalSeats} seats available)`
-                          }
-                        </option>
-                      ))}
-                    </select>
+                  <select
+                    value={hospitalName}
+                    onChange={(e) => setHospitalName(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-[#0F5E78] bg-[#073B4C] text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#FFD166]"
+                  >
+                    {hospitalList.map((h, idx) => (
+                      <option key={h.id} value={h.name} className="bg-[#073B4C] text-white py-1">
+                        {idx === 0 
+                          ? `⭐ [TOP RECOMMENDATION - MOST SEATS: ${h.availableSeats}/${h.totalSeats}] ${h.name}`
+                          : `${h.name} (${h.availableSeats}/${h.totalSeats} seats available)`
+                        }
+                      </option>
+                    ))}
+                  </select>
 
-                    {/* Live Seat Availability Callout */}
-                    <div className="mt-2 p-2.5 rounded-xl bg-[#073B4C] border border-[#0F5E78] flex items-center justify-between text-[11px]">
-                      <div className="flex items-center gap-1.5 text-[#CFE2E8]">
-                        <Building2 className="w-3.5 h-3.5 text-[#FFD166]" />
-                        <span className="truncate max-w-[170px]">{hospitalName}</span>
-                      </div>
-                      <span className="font-bold text-emerald-400 font-mono bg-emerald-950/70 px-2 py-0.5 rounded border border-emerald-800">
-                        {hospitalList.find(h => h.name === hospitalName)?.availableSeats ?? 28} Open Seats Today
-                      </span>
+                  {/* Live Seat Availability Callout */}
+                  <div className="mt-2 p-2.5 rounded-xl bg-[#073B4C] border border-[#0F5E78] flex items-center justify-between text-[11px]">
+                    <div className="flex items-center gap-1.5 text-[#CFE2E8]">
+                      <Building2 className="w-3.5 h-3.5 text-[#FFD166]" />
+                      <span className="truncate max-w-[170px]">{hospitalName}</span>
                     </div>
+                    <span className="font-bold text-emerald-400 font-mono bg-emerald-950/70 px-2 py-0.5 rounded border border-emerald-800">
+                      {hospitalList.find(h => h.name === hospitalName)?.availableSeats ?? 28} Open Seats Today
+                    </span>
                   </div>
                 </div>
               </div>
-            )}
+            </div>
 
             {/* Save & Forward */}
             <div>

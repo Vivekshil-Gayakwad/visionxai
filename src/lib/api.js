@@ -277,7 +277,7 @@ export async function saveDoctorReport(patientId, reportData, doctorUser) {
     docName = 'Dr. Vivek Gayakwad, MS';
   }
   const docLic = reportData?.doctorLicense || doctorUser?.licenseId || doctorUser?.license_id || 'MCI-REG-44912';
-  const docHosp = reportData?.doctorHospital || doctorUser?.currentOrganization || 'District Tele-Ophthalmology Hospital';
+  const docHosp = reportData?.doctorHospital || doctorUser?.currentOrganization || 'Khandala Sub-District Civil Hospital';
 
   return apiFetch(`/api/patients/${patientId}/report`, {
     method: 'POST',

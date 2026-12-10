@@ -424,7 +424,7 @@ def _format_patient_dict(row, cursor) -> Dict[str, Any]:
         if not doc_lic and "(" in raw_doc_name and ")" in raw_doc_name:
             doc_lic = raw_doc_name.split("(")[1].split(")")[0].strip()
         doc_name_clean = raw_doc_name.split("(")[0].strip() if "(" in raw_doc_name else raw_doc_name
-        doc_hosp = rep_row["doctor_hospital"] if ("doctor_hospital" in rep_row.keys() and rep_row["doctor_hospital"]) else (p.get("hospital_name") or "District Tele-Ophthalmology Hospital")
+        doc_hosp = rep_row["doctor_hospital"] if ("doctor_hospital" in rep_row.keys() and rep_row["doctor_hospital"]) else (p.get("hospital_name") or "Khandala Sub-District Civil Hospital")
 
         p["doctorReport"] = {
             "id": rep_row["id"],
@@ -439,6 +439,7 @@ def _format_patient_dict(row, cursor) -> Dict[str, Any]:
             "reviewedByDoctor": raw_doc_name,
             "doctorLicense": doc_lic or "MCI-REG-44912",
             "doctorOrganization": doc_hosp,
+            "doctorHospital": doc_hosp,
             "pdfReportUrl": rep_row["pdf_report_url"],
             "createdAt": rep_row["created_at"],
             "reviewedAt": rep_row["created_at"]

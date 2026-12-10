@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { usePatients } from '../../context/PatientContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { DoctorDashboard } from './DoctorDashboard';
 import { DoctorReportEditor } from './DoctorReportEditor';
@@ -17,9 +18,14 @@ import {
 
 export function DoctorPortal({ onBackToHome }) {
   const { currentUser, openProfileModal } = useAuth();
+  const { refreshPatients } = usePatients();
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [activePatientId, setActivePatientId] = useState(null);
+
+  useEffect(() => {
+    refreshPatients();
+  }, [refreshPatients, currentUser?.id]);
 
   // Modals
   const [notifyModalOpen, setNotifyModalOpen] = useState(false);
@@ -76,7 +82,9 @@ export function DoctorPortal({ onBackToHome }) {
               <BadgeCheck className="w-4 h-4 text-[#FFD166] dark:text-[#FFD166]" />
               <span>{currentUser?.name || t('doctorTitle')}</span>
             </p>
-            <p className="text-[11px] text-[#CFE2E8] font-mono">Reg: {currentUser?.licenseId || 'MCI-REG-44912'} • {currentUser?.state || 'Maharashtra'}</p>
+            <p className="text-[11px] text-[#CFE2E8] font-mono">
+              Reg: {currentUser?.licenseId || 'MCI-REG-44912'} • {currentUser?.taluka || 'Khandala'}, {currentUser?.district || 'Satara'} ({currentUser?.state || 'Maharashtra'})
+            </p>
           </div>
           <button
             onClick={openProfileModal}

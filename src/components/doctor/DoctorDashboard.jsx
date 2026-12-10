@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { usePatients } from '../../context/PatientContext';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { isPatientInStaffHospital } from '../../lib/maharashtraData';
 import { 
   Search, 
   Filter, 
@@ -27,9 +28,8 @@ export function DoctorDashboard({ onOpenEditor, onOpenNotify, onOpenDownload }) 
   const [filterStage, setFilterStage] = useState('All'); // 'All' | 'Awaiting Review' | 'Reviewed'
 
   const filteredPatients = patients.filter((p) => {
-    // Strict Hospital Isolation: Only receive diagnostic reports for this doctor's hospital
-    const matchHospital = (p.hospitalName || '').toLowerCase().trim() === doctorHospital.toLowerCase().trim();
-    if (!matchHospital) return false;
+    // Hospital & jurisdiction match: Doctor receives diagnostic dossiers for their assigned hospital
+    if (!isPatientInStaffHospital(p, currentUser)) return false;
 
     const matchesSearch = 
       p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||

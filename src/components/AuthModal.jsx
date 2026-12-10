@@ -71,7 +71,9 @@ export function AuthModal({ initialTab = 'login', initialRole = 'asha', onClose,
   });
   const [qualification, setQualification] = useState('');
   const [specialization, setSpecialization] = useState('');
-  const [organizationAddress, setOrganizationAddress] = useState('');
+  const [organizationAddress, setOrganizationAddress] = useState(() => {
+    return getHospitalsForTaluka('Satara', 'Khandala')[0]?.address || 'Near Taluka Panchayat Office, Khandala, Dist. Satara, Maharashtra';
+  });
   const [experienceYears, setExperienceYears] = useState('');
   const [idCardUrl, setIdCardUrl] = useState('');
   const [idCardFileName, setIdCardFileName] = useState('');
@@ -86,13 +88,17 @@ export function AuthModal({ initialTab = 'login', initialRole = 'asha', onClose,
     const firstTaluka = talukas[0] || '';
     setTaluka(firstTaluka);
     const hospitals = getHospitalsForTaluka(newDist, firstTaluka);
-    setCurrentOrganization(hospitals[0]?.name || '');
+    const firstHospital = hospitals[0];
+    setCurrentOrganization(firstHospital?.name || '');
+    setOrganizationAddress(firstHospital?.address || '');
   };
 
   const handleTalukaChange = (newTaluka) => {
     setTaluka(newTaluka);
     const hospitals = getHospitalsForTaluka(district, newTaluka);
-    setCurrentOrganization(hospitals[0]?.name || '');
+    const firstHospital = hospitals[0];
+    setCurrentOrganization(firstHospital?.name || '');
+    setOrganizationAddress(firstHospital?.address || '');
   };
 
   // Live License Verification State: only shown when user explicitly clicks "Verify License"
@@ -191,13 +197,21 @@ export function AuthModal({ initialTab = 'login', initialRole = 'asha', onClose,
           details: res.details
         });
 
-        // Auto-fill available details if fields are still blank
+        // Auto-fill available details without overwriting valid taluka hospital dropdown
         if (res.details) {
+          const talukaHospitals = getHospitalsForTaluka(district, taluka);
+          const matchingHospital = talukaHospitals.find(
+            h => h.name.toLowerCase() === (res.details.currentOrganization || '').toLowerCase()
+          );
           if (!fullName && res.details.fullName) setFullName(res.details.fullName);
           if (!qualification && res.details.qualification) setQualification(res.details.qualification);
           if (!specialization && res.details.specialization) setSpecialization(res.details.specialization);
-          if (!currentOrganization && res.details.currentOrganization) setCurrentOrganization(res.details.currentOrganization);
-          if (!organizationAddress && res.details.organizationAddress) setOrganizationAddress(res.details.organizationAddress);
+          if (!currentOrganization) {
+            setCurrentOrganization(matchingHospital?.name || talukaHospitals[0]?.name || '');
+          }
+          if (!organizationAddress) {
+            setOrganizationAddress(matchingHospital?.address || talukaHospitals[0]?.address || res.details.organizationAddress || '');
+          }
           if (!experienceYears && res.details.experienceYears) setExperienceYears(String(res.details.experienceYears));
         }
       } else {
@@ -216,14 +230,22 @@ export function AuthModal({ initialTab = 'login', initialRole = 'asha', onClose,
     }
   };
 
-  // Handle auto-filling a sample verified registry entry
+  // Handle auto-filling a sample verified registry entry while preserving selected District/Taluka/Hospital
   const handleSelectSample = (sample) => {
+    const talukaHospitals = getHospitalsForTaluka(district, taluka);
+    const matchedInTaluka = talukaHospitals.find(
+      h => h.name.toLowerCase() === (sample.currentOrganization || '').toLowerCase()
+    );
+    const activeHospital = talukaHospitals.find(h => h.name === currentOrganization) || matchedInTaluka || talukaHospitals[0];
+
     setLicenseId(sample.licenseId);
     setFullName(sample.fullName);
     setQualification(sample.qualification);
     setSpecialization(sample.specialization);
-    setCurrentOrganization(sample.currentOrganization);
-    setOrganizationAddress(sample.organizationAddress);
+    setCurrentOrganization(activeHospital?.name || currentOrganization);
+    if (!organizationAddress) {
+      setOrganizationAddress(activeHospital?.address || sample.organizationAddress || '');
+    }
     setExperienceYears(String(sample.experienceYears));
     
     // Provide a sample official document preview for testing convenience

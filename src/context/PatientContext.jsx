@@ -255,9 +255,20 @@ export function PatientProvider({ children }) {
         xai_regions: analysisData?.xaiRegions || [],
         nurse_name: nurseUser ? `${nurseUser.name} (${nurseUser.licenseId})` : 'Clinic Nurse'
       });
-      if (updatedFromBackend?.ashaRiskAssessment) {
+      if (updatedFromBackend && updatedFromBackend.id) {
         setPatients(prev =>
-          prev.map(p => (p.id === patientId ? { ...p, ashaRiskAssessment: updatedFromBackend.ashaRiskAssessment } : p))
+          prev.map(p => (p.id === patientId ? {
+            ...p,
+            status: updatedFromBackend.status || p.status,
+            hospitalName: updatedFromBackend.hospitalName || updatedFromBackend.hospital_name || p.hospitalName,
+            appointmentDate: updatedFromBackend.appointmentDate || updatedFromBackend.appointment_date || p.appointmentDate,
+            ashaRiskAssessment: updatedFromBackend.ashaRiskAssessment || p.ashaRiskAssessment,
+            fundusImaging: updatedFromBackend.fundusImaging ? {
+              ...updatedFromBackend.fundusImaging,
+              ...p.fundusImaging,
+              id: updatedFromBackend.fundusImaging.id || p.fundusImaging?.id
+            } : p.fundusImaging
+          } : p))
         );
       }
       setBackendConnected(true);
@@ -314,7 +325,7 @@ export function PatientProvider({ children }) {
     }
     const docLic = reportData?.doctorLicense || doctorUser?.licenseId || doctorUser?.license_id || 'MCI-REG-44912';
     const docQual = doctorUser?.qualification || 'MS (Ophthalmology)';
-    const docOrg = reportData?.doctorHospital || doctorUser?.currentOrganization || 'District Tele-Ophthalmology Hospital';
+    const docOrg = reportData?.doctorHospital || doctorUser?.currentOrganization || 'Khandala Sub-District Civil Hospital';
 
     const updatedReport = {
       reviewedByDoctor: `${docName} (${docLic})`,
