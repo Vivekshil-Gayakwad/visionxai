@@ -260,28 +260,37 @@ export function NurseFundusImaging({ selectedPatientId, onSelectPatientId, onIma
 
         {/* Patient clinical vitals from ASHA survey */}
         {targetPatient && (
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 text-xs">
             <div className="p-3 rounded-xl bg-[#073B4C] text-white border border-[#0F5E78]">
               <span className="text-[10px] text-[#CFE2E8]">Demographics</span>
               <p className="font-bold text-white text-sm truncate">{targetPatient.name}</p>
-              <p className="text-[11px] text-[#FFD166]">{targetPatient.age} Y / {targetPatient.gender}</p>
+              <p className="text-[11px] text-[#FFD166]">{targetPatient.age} Y / {targetPatient.gender} • {targetPatient.vitals?.diabetesType || 'Type 2'}</p>
             </div>
             <div className="p-3 rounded-xl bg-[#073B4C] text-white border border-[#0F5E78]">
-              <span className="text-[10px] text-[#CFE2E8]">Long-term Glycemia</span>
+              <span className="text-[10px] text-[#CFE2E8]">Glycemic Profile</span>
               <p className="font-bold text-rose-400 text-sm font-mono">{targetPatient.vitals?.hba1c}% HbA1c</p>
-              <p className="text-[11px] text-[#CFE2E8]">{targetPatient.vitals?.bloodSugarYears} Yrs Duration</p>
+              <p className="text-[11px] text-[#CFE2E8]">FBG: {targetPatient.vitals?.fastingGlucose || 'N/A'} mg/dL • {targetPatient.vitals?.bloodSugarYears || 0} Yrs</p>
             </div>
             <div className="p-3 rounded-xl bg-[#073B4C] text-white border border-[#0F5E78]">
               <span className="text-[10px] text-[#CFE2E8]">Blood Pressure</span>
-              <p className="font-bold text-white text-sm font-mono">{targetPatient.vitals?.bloodPressure}</p>
+              <p className="font-bold text-white text-sm font-mono">{targetPatient.vitals?.bloodPressure || '120/80 mmHg'}</p>
               <p className="text-[11px] text-[#CFE2E8]">
                 {(() => {
                   const bp = String(targetPatient.vitals?.bloodPressure || '');
                   const parts = bp.match(/(\d+)\s*\/\s*(\d+)/);
-                  const sys = parts ? parseInt(parts[1], 10) : 0;
-                  const dia = parts ? parseInt(parts[2], 10) : 0;
+                  const sys = targetPatient.vitals?.systolicBp || (parts ? parseInt(parts[1], 10) : 0);
+                  const dia = targetPatient.vitals?.diastolicBp || (parts ? parseInt(parts[2], 10) : 0);
                   return (targetPatient.vitals?.hasHighBp || sys >= 140 || dia >= 90) ? 'Hypertensive' : 'Normotensive';
                 })()}
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-[#073B4C] text-white border border-[#0F5E78]">
+              <span className="text-[10px] text-[#CFE2E8]">Kidney History</span>
+              <p className={`font-bold text-sm ${(targetPatient.vitals?.kidneyDisease === 'Yes' || targetPatient.vitals?.kidney_disease) ? 'text-rose-400' : 'text-emerald-400'}`}>
+                {(targetPatient.vitals?.kidneyDisease === 'Yes' || targetPatient.vitals?.kidney_disease) ? 'Yes (Renal Risk)' : 'No'}
+              </p>
+              <p className="text-[11px] text-[#CFE2E8] truncate">
+                {[targetPatient.vitals?.hasHighCholesterol && 'Cholesterol', targetPatient.vitals?.usesTobacco && 'Tobacco', targetPatient.vitals?.isPregnant && 'Pregnant'].filter(Boolean).join(', ') || 'No extra co-factors'}
               </p>
             </div>
             <div className="p-3 rounded-xl bg-[#073B4C] text-white border border-[#0F5E78]">
@@ -292,7 +301,7 @@ export function NurseFundusImaging({ selectedPatientId, onSelectPatientId, onIma
             <div className="p-3 rounded-xl bg-[#073B4C] text-white border border-[#0F5E78] col-span-2 sm:col-span-1">
               <span className="text-[10px] text-[#CFE2E8]">Symptoms Reported</span>
               <p className="font-bold text-white text-[11px] line-clamp-2">
-                {targetPatient.vitals?.symptoms?.join(', ') || 'None recorded'}
+                {targetPatient.vitals?.symptoms?.join(', ') || targetPatient.vitals?.customSymptoms || 'None recorded'}
               </p>
             </div>
           </div>
@@ -451,7 +460,7 @@ export function NurseFundusImaging({ selectedPatientId, onSelectPatientId, onIma
               {analysisResult.multimodalScore != null && (
                 <div className="p-3.5 rounded-xl bg-[#052631]/70 dark:bg-[#00080C]/30 border border-[#0F5E78] space-y-2">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-[#FFD166] dark:text-[#FFD166]">
-                    Multimodal AI Fusion (Image 65% + Clinical 35%)
+                    Multimodal ML Integration (EfficientNet-B3 ONNX + XGBoost Clinical Risk)
                   </p>
                   <div className="flex flex-wrap gap-2 text-xs">
                     <span className="px-2.5 py-1 rounded-lg bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 font-mono font-bold border border-blue-200 dark:border-blue-800/40">

@@ -131,6 +131,18 @@ export async function fetchPatients() {
 }
 
 /**
+ * Extract structured diabetes parameters from an uploaded PDF or image lab report.
+ */
+export async function extractDiabetesReportApi(file) {
+  const formData = new FormData();
+  formData.append('file', file);
+  return apiFetch('/api/asha/extract-report', {
+    method: 'POST',
+    body: formData,
+  });
+}
+
+/**
  * Register a new patient via ASHA portal.
  * Backend auto-computes AI risk assessment.
  * @param {Object} formData - Patient registration form data
@@ -146,19 +158,26 @@ export async function registerPatient(formData, ashaUser) {
   if (formData.symptomFadedColors) symptoms.push('Faded or washed-out colors');
   if (formData.symptomPoorNightVision) symptoms.push('Poor night vision');
 
-  // Parse blood pressure to extract systolic
-  let systolicBp = 130;
+  // Resolve systolic & diastolic BP
+  let systolicBp = formData.systolicBp ? parseInt(formData.systolicBp, 10) : null;
+  let diastolicBp = formData.diastolicBp ? parseInt(formData.diastolicBp, 10) : null;
   const bp = formData.bloodPressure || '';
-  if (bp) {
-    const match = bp.match(/(\d+)/);
-    if (match) systolicBp = parseInt(match[1]);
-  } else if (formData.hasHighBp) {
-    systolicBp = 145;
+  if ((systolicBp == null || diastolicBp == null) && bp) {
+    const parts = bp.match(/(\d+)\s*\/\s*(\d+)/);
+    if (parts) {
+      if (systolicBp == null) systolicBp = parseInt(parts[1], 10);
+      if (diastolicBp == null) diastolicBp = parseInt(parts[2], 10);
+    }
   }
+  if (systolicBp == null) systolicBp = formData.hasHighBp ? 145 : 125;
+  if (diastolicBp == null) diastolicBp = formData.hasHighBp ? 92 : 80;
+
+  const formattedBp = `${systolicBp}/${diastolicBp} mmHg`;
+  const kidneyStr = formData.kidneyDisease === 'Yes' || formData.kidneyDisease === true ? 'Yes' : 'No';
 
   const payload = {
     name: formData.name || 'Patient Record',
-    age: parseInt(formData.age) || 45,
+    age: parseInt(formData.age, 10) || 45,
     gender: formData.gender || 'Other',
     mobile: formData.mobile || '+91 98000 00000',
     state: formData.state || 'Maharashtra',
@@ -171,10 +190,21 @@ export async function registerPatient(formData, ashaUser) {
     appointment_date: formData.appointmentDate || null,
     hospital_name: formData.hospitalName || null,
     vitals: {
+      diabetesType: formData.diabetesType || 'Type 2',
+      diabetes_type: formData.diabetesType || 'Type 2',
       bloodSugarYears: parseFloat(formData.diabetesYears) || 0,
+      diabetes_duration: parseFloat(formData.diabetesYears) || 0,
       hba1c: parseFloat(formData.hba1c) || 6.5,
-      bloodPressure: formData.bloodPressure || (formData.hasHighBp ? '145/92 mmHg' : '120/80 mmHg'),
-      hasHighBp: Boolean(formData.hasHighBp),
+      fastingGlucose: formData.fastingGlucose ? parseFloat(formData.fastingGlucose) : 135.0,
+      fasting_glucose: formData.fastingGlucose ? parseFloat(formData.fastingGlucose) : 135.0,
+      systolicBp,
+      systolic_bp: systolicBp,
+      diastolicBp,
+      diastolic_bp: diastolicBp,
+      bloodPressure: formattedBp,
+      kidneyDisease: kidneyStr,
+      kidney_disease: kidneyStr === 'Yes',
+      hasHighBp: Boolean(formData.hasHighBp || systolicBp >= 140 || diastolicBp >= 90),
       hasHighCholesterol: Boolean(formData.hasHighCholesterol),
       isPregnant: Boolean(formData.isPregnant),
       usesTobacco: Boolean(formData.usesTobacco),
@@ -184,10 +214,7 @@ export async function registerPatient(formData, ashaUser) {
       district: formData.district || 'Satara',
       taluka: formData.taluka || 'Khandala',
       houseNo: formData.houseNo || '',
-      // Fields the backend risk model needs
-      systolic_bp: systolicBp,
-      cholesterol: parseFloat(formData.cholesterol) || 195.0,
-      diabetes_duration: parseFloat(formData.diabetesYears) || 0,
+      cholesterol: parseFloat(formData.cholesterol) || (formData.hasHighCholesterol ? 240.0 : 190.0),
       pregnancy: Boolean(formData.isPregnant),
       tobacco: Boolean(formData.usesTobacco),
     },
@@ -338,26 +365,38 @@ export async function predictRiskApi(vitals, formData = {}) {
   if (formData.symptomPoorNightVision || (vitals.symptoms || []).some(s => s.toLowerCase().includes('night')))
     symptoms.push('Poor night vision');
 
-  // Systolic BP — parse from vitals.systolic_bp, vitals.bloodPressure, or formData.bloodPressure
-  let systolicBp = vitals.systolic_bp || 130;
-  if (!vitals.systolic_bp) {
+  // Systolic & Diastolic BP — parse from numeric fields, bloodPressure string, or hasHighBp
+  let systolicBp = vitals.systolic_bp || vitals.systolicBp || (formData.systolicBp ? parseInt(formData.systolicBp, 10) : null);
+  let diastolicBp = vitals.diastolic_bp || vitals.diastolicBp || (formData.diastolicBp ? parseInt(formData.diastolicBp, 10) : null);
+  if (systolicBp == null || diastolicBp == null) {
     const bpStr = vitals.bloodPressure || formData.bloodPressure || '';
-    const match = bpStr.match(/(\d+)/);
-    if (match) systolicBp = parseInt(match[1]);
-    else if (vitals.hasHighBp || formData.hasHighBp) systolicBp = 148;
+    const match = bpStr.match(/(\d+)\s*\/\s*(\d+)/);
+    if (match) {
+      if (systolicBp == null) systolicBp = parseInt(match[1], 10);
+      if (diastolicBp == null) diastolicBp = parseInt(match[2], 10);
+    } else {
+      const single = bpStr.match(/(\d+)/);
+      if (single && systolicBp == null) systolicBp = parseInt(single[1], 10);
+    }
   }
+  if (systolicBp == null) systolicBp = (vitals.hasHighBp || formData.hasHighBp) ? 148 : 130;
+  if (diastolicBp == null) diastolicBp = (vitals.hasHighBp || formData.hasHighBp) ? 92 : 82;
 
-  // Resolve all clinical values — vitals takes priority; formData fields are fallbacks
-  // (vitals is used by Nurse portal from patient record; formData is used by ASHA portal from form state)
   const resolvedHba1c     = parseFloat(vitals.hba1c     || formData.hba1c     || 6.5);
+  const resolvedFbg       = parseFloat(vitals.fasting_glucose || vitals.fastingGlucose || formData.fastingGlucose || 135.0);
+  const resolvedDiabType  = vitals.diabetes_type || vitals.diabetesType || formData.diabetesType || 'Type 2';
+  const resolvedKidney    = Boolean(
+    vitals.kidney_disease === true || vitals.kidneyDisease === 'Yes' ||
+    formData.kidneyDisease === 'Yes' || formData.kidneyDisease === true
+  );
   const resolvedDiabYears = parseInt(vitals.bloodSugarYears || vitals.diabetes_duration
-                                     || formData.diabetesYears || 0);
-  const resolvedCholest   = parseFloat(vitals.cholesterol || formData.cholesterol || 195.0);
+                                     || formData.diabetesYears || 0, 10);
+  const resolvedCholest   = parseFloat(vitals.cholesterol || formData.cholesterol || ((vitals.hasHighCholesterol || formData.hasHighCholesterol) ? 240.0 : 195.0));
   const resolvedPregnant  = Boolean(vitals.isPregnant || vitals.pregnancy
                                     || formData.isPregnant || false);
   const resolvedTobacco   = Boolean(vitals.usesTobacco || vitals.tobacco
                                     || formData.usesTobacco || false);
-  const resolvedAge       = parseInt(vitals.age || formData.age || 45);
+  const resolvedAge       = parseInt(vitals.age || formData.age || 45, 10);
   const resolvedGender    = vitals.gender || formData.gender || 'Other';
   const resolvedExtra     = vitals.customSymptoms || formData.customSymptoms || '';
 
@@ -366,9 +405,13 @@ export async function predictRiskApi(vitals, formData = {}) {
     body: JSON.stringify({
       age:               resolvedAge,
       gender:            resolvedGender,
+      diabetes_type:     resolvedDiabType,
       hba1c:             resolvedHba1c,
+      fasting_glucose:   resolvedFbg,
       diabetes_duration: resolvedDiabYears,
       systolic_bp:       systolicBp,
+      diastolic_bp:      diastolicBp,
+      kidney_disease:    resolvedKidney,
       cholesterol:       resolvedCholest,
       pregnancy:         resolvedPregnant,
       tobacco:           resolvedTobacco,

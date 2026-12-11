@@ -143,7 +143,7 @@ export function PublicReportView({ patientId, onBack }) {
   }
   const doctorLicense = doc?.doctorLicense || doc?.doctor_license || 'MCI-REG-44912';
   const doctorQual = doc?.doctorQualification || 'MS (Ophthalmology)';
-  const doctorHosp = patient.hospitalName || doc?.doctorOrganization || 'District Tele-Ophthalmology Hospital';
+  const doctorHosp = patient.hospitalName || doc?.doctorOrganization || 'Khandala Sub-District Civil Hospital';
 
   // Live clickable and scannable report URL (resolves to public deployed domain even on localhost)
   const reportUrl = getPublicReportUrl(patientId);
@@ -241,7 +241,23 @@ export function PublicReportView({ patientId, onBack }) {
             </div>
             <div>
               <span className="text-[10px] text-slate-500 uppercase font-semibold">{t('villageWardField')}</span>
-              <p className="font-bold text-slate-900 truncate">{patient.village}</p>
+              <p className="font-bold text-slate-900 truncate">{patient.village}{patient.taluka ? `, ${patient.taluka}` : ''}</p>
+            </div>
+            <div>
+              <span className="text-[10px] text-slate-500 uppercase font-semibold">House / Landmark</span>
+              <p className="font-semibold text-slate-800 truncate">{patient.houseNo || vitals.houseNo || 'N/A'}</p>
+            </div>
+            <div>
+              <span className="text-[10px] text-slate-500 uppercase font-semibold">ASHA Screener</span>
+              <p className="font-semibold text-slate-800 truncate">{patient.registeredByAsha || 'ASHA Worker'}</p>
+            </div>
+            <div>
+              <span className="text-[10px] text-slate-500 uppercase font-semibold">Hospital Referral</span>
+              <p className="font-semibold text-slate-800 truncate">{doctorHosp}</p>
+            </div>
+            <div>
+              <span className="text-[10px] text-slate-500 uppercase font-semibold">Appointment Date</span>
+              <p className="font-semibold text-slate-800">{patient.appointmentDate || 'N/A'}</p>
             </div>
           </div>
 
@@ -249,25 +265,30 @@ export function PublicReportView({ patientId, onBack }) {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             
             {/* Tier 1: ASHA Vitals */}
-            <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1.5">
+            <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1">
               <p className="text-[11px] font-bold text-[#073B4C] uppercase tracking-wider border-b border-slate-200 pb-1">
                 {t('ashaSurveyCard')}
               </p>
-              <p className="text-slate-700"><strong>HbA1c:</strong> {vitals.hba1c || 'N/A'}%</p>
+              <p className="text-slate-700"><strong>Diabetes Type:</strong> {vitals.diabetesType || 'Type 2'} ({vitals.bloodSugarYears || 0} Yrs)</p>
+              <p className="text-slate-700"><strong>HbA1c:</strong> {vitals.hba1c || 'N/A'}% | <strong>FBG:</strong> {vitals.fastingGlucose || 'N/A'} mg/dL</p>
               <p className="text-slate-700"><strong>BP:</strong> {vitals.bloodPressure || '120/80'}</p>
-              <p className="text-slate-700"><strong>{t('diabetesDuration')}:</strong> {vitals.bloodSugarYears || 0}</p>
+              <p className="text-slate-700"><strong>Kidney History:</strong> {vitals.kidneyDisease || (vitals.kidney_disease ? 'Yes' : 'No')}</p>
+              <p className="text-slate-700"><strong>Co-factors:</strong> {[vitals.hasHighBp && 'High BP', vitals.hasHighCholesterol && 'Cholesterol', vitals.isPregnant && 'Pregnancy', vitals.usesTobacco && 'Tobacco'].filter(Boolean).join(', ') || 'None'}</p>
+              <p className="text-slate-700"><strong>Symptoms:</strong> {[...(vitals.symptoms || []), vitals.customSymptoms].filter(Boolean).join(', ') || 'None'}</p>
               <p className="text-slate-700"><strong>{t('aiRiskLabel')}:</strong> <span className="font-bold text-[#073B4C]">{asha.risk_level || asha.riskCategory || 'Low'} ({asha.risk_score || asha.score || 10}%)</span></p>
             </div>
 
             {/* Tier 2: Nurse Fundus & AI DR % */}
-            <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1.5">
+            <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1">
               <p className="text-[11px] font-bold text-[#073B4C] uppercase tracking-wider border-b border-slate-200 pb-1">
                 {t('retinalAnalysisCard')}
               </p>
-              <p className="text-slate-700"><strong>{t('drModelLabel')}:</strong> <span className="font-bold text-[#073B4C]">{fundus?.drPercentage || (fundus ? 55 : 0)}%</span></p>
-              <p className="text-slate-700"><strong>{t('stageLabel')}:</strong> {fundus?.stage || fundus?.drSeverity || 'Imaged'}</p>
-              <p className="text-slate-700"><strong>Status:</strong> {fundus ? 'FUSED (Optical + Clinical)' : 'Clinical Only'}</p>
-              <p className="text-slate-700"><strong>XAI:</strong> {fundus?.xaiRegions?.length || 0}</p>
+              <p className="text-slate-700"><strong>Captured By:</strong> {fundus?.capturedByNurse || 'Hospital Nurse'}</p>
+              <p className="text-slate-700"><strong>Eye Side:</strong> {fundus?.eyeSide || 'Both'}</p>
+              <p className="text-slate-700"><strong>{t('drModelLabel')}:</strong> <span className="font-bold text-[#073B4C]">{fundus?.drPercentage ?? 0}%</span></p>
+              <p className="text-slate-700"><strong>{t('stageLabel')}:</strong> {fundus?.stage || fundus?.drSeverity || 'Awaiting Scan'}</p>
+              <p className="text-slate-700"><strong>Integration:</strong> {fundus ? 'ML Integrated (Image + Clinical)' : 'Clinical Only'}</p>
+              <p className="text-slate-700"><strong>XAI Lesions:</strong> {fundus?.xaiRegions?.length || 0} regions</p>
             </div>
 
             {/* Tier 3: Doctor Diagnosis */}

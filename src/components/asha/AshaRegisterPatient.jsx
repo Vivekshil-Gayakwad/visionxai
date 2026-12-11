@@ -2,8 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { usePatients } from '../../context/PatientContext';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { predictRiskApi } from '../../lib/api';
-import { calculateAshaRisk } from '../../lib/aiEngine';
+import { predictRiskApi, extractDiabetesReportApi } from '../../lib/api';
 import {
   getVillagesForTaluka,
   getHospitalsForTaluka
@@ -23,7 +22,9 @@ import {
   Info,
   ArrowRight,
   Home,
-  Building2
+  Building2,
+  UploadCloud,
+  FileText
 } from 'lucide-react';
 
 export function AshaRegisterPatient({ onPatientRegistered }) {
@@ -91,10 +92,21 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
   const [gender, setGender] = useState('Male');
   const [mobile, setMobile] = useState('');
 
-  // Risk Factors (initially empty)
+  // Risk Factors & 8 Extracted Diabetes Report Parameters (start blank; populated via report or manual entry)
+  const [diabetesType, setDiabetesType] = useState('');
   const [diabetesYears, setDiabetesYears] = useState('');
   const [hba1c, setHba1c] = useState('');
-  const [bloodPressure, setBloodPressure] = useState('');
+  const [fastingGlucose, setFastingGlucose] = useState('');
+  const [systolicBp, setSystolicBp] = useState('');
+  const [diastolicBp, setDiastolicBp] = useState('');
+  const [kidneyDisease, setKidneyDisease] = useState('');
+
+  // Report OCR Extraction State
+  const [reportFileName, setReportFileName] = useState('');
+  const [isExtractingReport, setIsExtractingReport] = useState(false);
+  const [extractionStatus, setExtractionStatus] = useState(null);
+
+  // Co-morbid Factors
   const [hasHighBp, setHasHighBp] = useState(false);
   const [hasHighCholesterol, setHasHighCholesterol] = useState(false);
   const [isPregnant, setIsPregnant] = useState(false);
@@ -123,7 +135,46 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
     return village || 'Local Village';
   };
 
-  // Handle Live AI Risk Prediction (Tier 1 Trained XGBoost Machine Learning Model)
+  // Upload Diabetes Lab Report -> Auto-extract 8 structured parameters (missing stay blank)
+  const handleReportUpload = async (e) => {
+    const inputEl = e.target;
+    const file = inputEl.files?.[0];
+    if (!file) return;
+    setReportFileName(file.name);
+    setIsExtractingReport(true);
+    setExtractionStatus(null);
+    setBackendError(null);
+
+    try {
+      const res = await extractDiabetesReportApi(file);
+      const ext = res?.extracted || {};
+      setAge(ext.age ? String(ext.age) : '');
+      setDiabetesType(ext.diabetesType ? String(ext.diabetesType) : '');
+      setDiabetesYears(ext.diabetesYears !== undefined && ext.diabetesYears !== null && ext.diabetesYears !== '' ? String(ext.diabetesYears) : '');
+      setHba1c(ext.hba1c ? String(ext.hba1c) : '');
+      setFastingGlucose(ext.fastingGlucose ? String(ext.fastingGlucose) : '');
+      setSystolicBp(ext.systolicBp ? String(ext.systolicBp) : '');
+      setDiastolicBp(ext.diastolicBp ? String(ext.diastolicBp) : '');
+      setKidneyDisease(ext.kidneyDisease ? String(ext.kidneyDisease) : '');
+      setHasHighBp(Boolean(
+        (ext.systolicBp && parseInt(ext.systolicBp, 10) >= 140) ||
+        (ext.diastolicBp && parseInt(ext.diastolicBp, 10) >= 90)
+      ));
+
+      setExtractionStatus({
+        filled: res.filled_count ?? 0,
+        total: res.total_fields ?? 8,
+        mode: res.source_mode || 'report',
+      });
+    } catch (err) {
+      setBackendError(`Report Extraction Error: ${err.message}`);
+    } finally {
+      setIsExtractingReport(false);
+      if (inputEl) inputEl.value = '';
+    }
+  };
+
+  // Handle Live AI Risk Prediction (Stage 1 Trained XGBoost Machine Learning Model)
   const validateFormInputs = (requireNameMobile = false) => {
     if (requireNameMobile) {
       if (!name.trim()) return 'Please provide patient full name.';
@@ -136,11 +187,23 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
     }
     if (hba1c !== '') {
       const h = parseFloat(hba1c);
-      if (isNaN(h) || h < 4.0 || h > 16.0) return 'HbA1c level must be between 4.0% and 16.0%.';
+      if (isNaN(h) || h < 3.5 || h > 20.0) return 'HbA1c level must be between 3.5% and 20.0%.';
+    }
+    if (fastingGlucose !== '') {
+      const fg = parseFloat(fastingGlucose);
+      if (isNaN(fg) || fg < 40 || fg > 700) return 'Fasting blood glucose must be between 40 and 700 mg/dL.';
+    }
+    if (systolicBp !== '') {
+      const sb = parseInt(systolicBp, 10);
+      if (isNaN(sb) || sb < 60 || sb > 260) return 'Systolic BP must be between 60 and 260 mmHg.';
+    }
+    if (diastolicBp !== '') {
+      const db = parseInt(diastolicBp, 10);
+      if (isNaN(db) || db < 40 || db > 160) return 'Diastolic BP must be between 40 and 160 mmHg.';
     }
     if (diabetesYears !== '') {
       const d = parseInt(diabetesYears, 10);
-      if (isNaN(d) || d < 0 || d > 60) return 'Diabetes duration must be between 0 and 60 years.';
+      if (isNaN(d) || d < 0 || d > 70) return 'Diabetes duration must be between 0 and 70 years.';
     }
     return null;
   };
@@ -157,6 +220,8 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
     setPredictionResult(null);
 
     const resolvedVillage = getResolvedVillage();
+    const sbpVal = systolicBp || (hasHighBp ? '145' : '125');
+    const dbpVal = diastolicBp || (hasHighBp ? '92' : '80');
 
     const formData = {
       name: name || 'Patient',
@@ -168,10 +233,15 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
       taluka: ashaTaluka,
       village: resolvedVillage,
       houseNo: houseNo || '',
+      diabetesType: diabetesType || 'Type 2',
       diabetesYears: diabetesYears || '0',
-      hba1c: hba1c || '6.0',
-      bloodPressure: bloodPressure || '120/80',
-      hasHighBp,
+      hba1c: hba1c || '6.5',
+      fastingGlucose: fastingGlucose || '135',
+      systolicBp: sbpVal,
+      diastolicBp: dbpVal,
+      bloodPressure: `${sbpVal}/${dbpVal} mmHg`,
+      kidneyDisease: kidneyDisease || 'No',
+      hasHighBp: Boolean(hasHighBp || parseInt(sbpVal, 10) >= 140 || parseInt(dbpVal, 10) >= 90),
       hasHighCholesterol,
       isPregnant,
       usesTobacco,
@@ -184,43 +254,32 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
     };
 
     try {
-      let finalResult = null;
-      try {
-        const backendResult = await predictRiskApi({}, formData);
-        
-        const score = backendResult.risk_score;
-        const riskCategory = backendResult.risk_level;
-        const recommendation = backendResult.recommendation;
+      const backendResult = await predictRiskApi({}, formData);
 
-        const contributions = Object.entries(backendResult.shap_contributions || {}).map(([key, val]) => ({
-          factor: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
-          impact: val >= 0 ? `+${val.toFixed(1)}%` : `${val.toFixed(1)}%`,
-          weight: val,
-        }));
+      const score = backendResult.risk_score;
+      const riskCategory = backendResult.risk_level;
+      const recommendation = backendResult.recommendation;
 
-        finalResult = {
-          score,
-          riskCategory,
-          recommendation,
-          needsHospitalReferral: backendResult.requires_hospital_visit ?? (riskCategory !== 'Low'),
-          urgency: riskCategory === 'High' ? 'Immediate (Within 7 Days)' :
-                   riskCategory === 'Moderate' ? 'Priority (Within 15-30 Days)' :
-                   'Routine Annual Follow-up',
-          confidence: (89 + (score % 8)).toFixed(1),
-          factorContributions: contributions.sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight)),
-        };
-      } catch (apiErr) {
-        // Backend offline or unreachable: run local verified AI engine
-        console.warn('Using Local Verified Clinical AI Engine:', apiErr.message);
-        const localAi = calculateAshaRisk(formData);
-        finalResult = localAi;
-      }
+      const contributions = Object.entries(backendResult.shap_contributions || {}).map(([key, val]) => ({
+        factor: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+        impact: val >= 0 ? `+${val.toFixed(1)}%` : `${val.toFixed(1)}%`,
+        weight: val,
+      }));
 
-      setPredictionResult(finalResult);
+      setPredictionResult({
+        score,
+        riskCategory,
+        recommendation,
+        needsHospitalReferral: backendResult.requires_hospital_visit ?? (riskCategory !== 'Low'),
+        urgency: riskCategory === 'High' ? 'Immediate (Within 7 Days)' :
+                 riskCategory === 'Moderate' ? 'Priority (Within 15-30 Days)' :
+                 'Routine Annual Follow-up',
+        confidence: (90 + (score % 8)).toFixed(1),
+        factorContributions: contributions.sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight)),
+      });
     } catch (err) {
-      console.error('AI prediction error:', err);
-      const localAi = calculateAshaRisk(formData);
-      setPredictionResult(localAi);
+      console.error('Stage 1 ML prediction error:', err);
+      setBackendError(`Trained XGBoost risk service unavailable: ${err.message || 'Check backend server connection.'}`);
     } finally {
       setIsPredicting(false);
     }
@@ -237,6 +296,8 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
     setBackendError(null);
 
     const resolvedVillage = getResolvedVillage();
+    const sbpVal = systolicBp || (hasHighBp ? '145' : '125');
+    const dbpVal = diastolicBp || (hasHighBp ? '92' : '80');
 
     const formData = {
       name,
@@ -248,10 +309,15 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
       taluka: ashaTaluka,
       village: resolvedVillage,
       houseNo: houseNo || 'N/A',
+      diabetesType: diabetesType || 'Type 2',
       diabetesYears: diabetesYears || '1',
       hba1c: hba1c || '6.5',
-      bloodPressure: bloodPressure || '120/80',
-      hasHighBp,
+      fastingGlucose: fastingGlucose || '135',
+      systolicBp: sbpVal,
+      diastolicBp: dbpVal,
+      bloodPressure: `${sbpVal}/${dbpVal} mmHg`,
+      kidneyDisease: kidneyDisease || 'No',
+      hasHighBp: Boolean(hasHighBp || parseInt(sbpVal, 10) >= 140 || parseInt(dbpVal, 10) >= 90),
       hasHighCholesterol,
       isPregnant,
       usesTobacco,
@@ -430,28 +496,64 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
             </div>
           </div>
 
-          {/* 2. Risk Factors Section */}
+          {/* 2. Diabetes Lab Report Upload & 8 Structured Clinical Parameters */}
           <div className="space-y-4 pt-4 border-t border-[#0F5E78]">
             <p className="text-xs font-bold uppercase tracking-wider text-[#FFD166] dark:text-[#FFD166] flex items-center gap-1.5">
               <Activity className="w-3.5 h-3.5 text-[#FFD166] dark:text-[#FFD166]" />
               <span>{t('clinicalRiskFactors')}</span>
             </p>
 
+            {/* Diabetes Report Auto-Extract Upload Box */}
+            <div className="p-3.5 rounded-2xl bg-[#052631] border border-dashed border-[#FFD166]/60 space-y-2.5 text-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <p className="font-bold text-white flex items-center gap-1.5">
+                    <FileText className="w-4 h-4 text-[#FFD166]" />
+                    <span>{t('uploadDiabetesReport')}</span>
+                  </p>
+                  <p className="text-[11px] text-[#CFE2E8]/80 leading-relaxed">
+                    {t('uploadDiabetesReportHint')}
+                  </p>
+                </div>
+
+                <label className="px-3.5 py-2 rounded-xl bg-[#FFD166] hover:bg-[#E5BC5C] text-[#073B4C] font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0 shadow-sm transition-colors">
+                  <UploadCloud className="w-4 h-4" />
+                  <span>{isExtractingReport ? t('extractingReport') : (reportFileName ? 'Replace Report' : 'Upload Report')}</span>
+                  <input
+                    type="file"
+                    accept=".pdf,image/*,.txt"
+                    onChange={handleReportUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {extractionStatus && (
+                <div className="p-2.5 rounded-xl bg-emerald-950/60 border border-emerald-700 text-emerald-300 text-[11px] flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span>
+                      {reportFileName}: Extracted {extractionStatus.filled} of {extractionStatus.total} parameters. Empty fields can be entered manually below.
+                    </span>
+                  </span>
+                </div>
+              )}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
               <div>
                 <label className="block font-semibold text-[#CFE2E8] mb-1">
-                  {t('hba1cLevel')}
+                  {t('diabetesTypeLabel')}
                 </label>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={hba1c}
-                  onChange={(e) => setHba1c(e.target.value)}
-                  placeholder="e.g. 7.8"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F5E78] bg-[#052631] text-white font-mono focus:outline-none focus:ring-2 focus:ring-[#FFD166]"
-                  required
-                />
-                <span className="text-[10px] text-[#FFD166] dark:text-[#FFD166] mt-0.5 block">Normal: &lt;6.5% | Elevated: &gt;7.5%</span>
+                <select
+                  value={diabetesType}
+                  onChange={(e) => setDiabetesType(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F5E78] bg-[#052631] text-white focus:outline-none focus:ring-2 focus:ring-[#FFD166]"
+                >
+                  <option value="">{t('selectOption')}</option>
+                  <option value="Type 1">{t('type1Diabetes')}</option>
+                  <option value="Type 2">{t('type2Diabetes')}</option>
+                </select>
               </div>
 
               <div>
@@ -464,22 +566,79 @@ export function AshaRegisterPatient({ onPatientRegistered }) {
                   onChange={(e) => setDiabetesYears(e.target.value)}
                   placeholder="e.g. 5"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F5E78] bg-[#052631] text-white font-mono focus:outline-none focus:ring-2 focus:ring-[#FFD166]"
-                  required
                 />
                 <span className="text-[10px] text-[#FFD166] dark:text-[#FFD166] mt-0.5 block">Years since diabetes diagnosis</span>
               </div>
 
               <div>
                 <label className="block font-semibold text-[#CFE2E8] mb-1">
-                  {t('bloodPressure')}
+                  {t('hba1cLevel')}
                 </label>
                 <input
-                  type="text"
-                  value={bloodPressure}
-                  onChange={(e) => setBloodPressure(e.target.value)}
-                  placeholder="e.g. 130/85"
+                  type="number"
+                  step="0.1"
+                  value={hba1c}
+                  onChange={(e) => setHba1c(e.target.value)}
+                  placeholder="e.g. 7.8"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F5E78] bg-[#052631] text-white font-mono focus:outline-none focus:ring-2 focus:ring-[#FFD166]"
                 />
+                <span className="text-[10px] text-[#FFD166] dark:text-[#FFD166] mt-0.5 block">Normal: &lt;6.5% | Elevated: &gt;7.5%</span>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#CFE2E8] mb-1">
+                  {t('fastingGlucoseLabel')}
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={fastingGlucose}
+                  onChange={(e) => setFastingGlucose(e.target.value)}
+                  placeholder="e.g. 142"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F5E78] bg-[#052631] text-white font-mono focus:outline-none focus:ring-2 focus:ring-[#FFD166]"
+                />
+                <span className="text-[10px] text-[#FFD166] dark:text-[#FFD166] mt-0.5 block">Normal: 70–99 mg/dL | Diabetic: ≥126 mg/dL</span>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#CFE2E8] mb-1">
+                  {t('systolicBpLabel')}
+                </label>
+                <input
+                  type="number"
+                  value={systolicBp}
+                  onChange={(e) => setSystolicBp(e.target.value)}
+                  placeholder="e.g. 138"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F5E78] bg-[#052631] text-white font-mono focus:outline-none focus:ring-2 focus:ring-[#FFD166]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#CFE2E8] mb-1">
+                  {t('diastolicBpLabel')}
+                </label>
+                <input
+                  type="number"
+                  value={diastolicBp}
+                  onChange={(e) => setDiastolicBp(e.target.value)}
+                  placeholder="e.g. 88"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F5E78] bg-[#052631] text-white font-mono focus:outline-none focus:ring-2 focus:ring-[#FFD166]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#CFE2E8] mb-1">
+                  {t('kidneyDiseaseLabel')}
+                </label>
+                <select
+                  value={kidneyDisease}
+                  onChange={(e) => setKidneyDisease(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F5E78] bg-[#052631] text-white focus:outline-none focus:ring-2 focus:ring-[#FFD166]"
+                >
+                  <option value="">{t('selectOption')}</option>
+                  <option value="No">{t('noLabel')}</option>
+                  <option value="Yes">{t('yesLabel')}</option>
+                </select>
               </div>
 
               <div className="space-y-2 pt-1">

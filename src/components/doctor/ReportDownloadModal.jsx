@@ -23,7 +23,7 @@ export function ReportDownloadModal({ patient, onClose }) {
   }
   const doctorLicense = patient.doctorReport?.doctorLicense || currentUser?.licenseId || 'MCI-REG-44912';
   const doctorQual = patient.doctorReport?.doctorQualification || currentUser?.qualification || 'MS (Ophthalmology)';
-  const doctorHosp = patient.hospitalName || patient.doctorReport?.doctorOrganization || currentUser?.currentOrganization || 'District Tele-Ophthalmology Hospital';
+  const doctorHosp = patient.hospitalName || patient.doctorReport?.doctorOrganization || currentUser?.currentOrganization || 'Khandala Sub-District Civil Hospital';
 
   // Live clickable and scannable report link (resolves to public deployed domain even on localhost)
   const reportUrl = getPublicReportUrl(patient.id);
@@ -161,8 +161,24 @@ export function ReportDownloadModal({ patient, onClose }) {
               <p className="font-bold text-slate-900 font-mono">{patient.mobile}</p>
             </div>
             <div>
-              <span className="text-[10px] text-slate-500 uppercase font-semibold">Village / Ward</span>
-              <p className="font-bold text-slate-900 truncate">{patient.village}</p>
+              <span className="text-[10px] text-slate-500 uppercase font-semibold">Location</span>
+              <p className="font-bold text-slate-900 truncate">{patient.village}{patient.taluka ? `, ${patient.taluka}` : ''}{patient.district ? ` (${patient.district})` : ''}</p>
+            </div>
+            <div>
+              <span className="text-[10px] text-slate-500 uppercase font-semibold">House / Landmark</span>
+              <p className="font-semibold text-slate-800 truncate">{patient.houseNo || patient.vitals?.houseNo || 'N/A'}</p>
+            </div>
+            <div>
+              <span className="text-[10px] text-slate-500 uppercase font-semibold">ASHA Screener</span>
+              <p className="font-semibold text-slate-800 truncate">{patient.registeredByAsha || 'ASHA Worker'}</p>
+            </div>
+            <div>
+              <span className="text-[10px] text-slate-500 uppercase font-semibold">Hospital Referral</span>
+              <p className="font-semibold text-slate-800 truncate">{doctorHosp}</p>
+            </div>
+            <div>
+              <span className="text-[10px] text-slate-500 uppercase font-semibold">Appointment Date</span>
+              <p className="font-semibold text-slate-800">{patient.appointmentDate || 'N/A'}</p>
             </div>
           </div>
 
@@ -170,25 +186,30 @@ export function ReportDownloadModal({ patient, onClose }) {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             
             {/* Tier 1: ASHA Vitals */}
-            <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1.5">
+            <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1">
               <p className="text-[11px] font-bold text-[#073B4C] uppercase tracking-wider border-b border-slate-200 pb-1">
-                1. ASHA Field Survey
+                1. ASHA Field Survey & Lab Parameters
               </p>
-              <p className="text-slate-700"><strong>HbA1c:</strong> {patient.vitals.hba1c}%</p>
-              <p className="text-slate-700"><strong>Blood Pressure:</strong> {patient.vitals.bloodPressure}</p>
-              <p className="text-slate-700"><strong>Diabetes Duration:</strong> {patient.vitals.bloodSugarYears} Years</p>
-              <p className="text-slate-700"><strong>Field AI Risk:</strong> {patient.ashaRiskAssessment?.riskCategory} ({patient.ashaRiskAssessment?.score}%)</p>
+              <p className="text-slate-700"><strong>Diabetes Type:</strong> {patient.vitals?.diabetesType || 'Type 2'} ({patient.vitals?.bloodSugarYears || 0} Yrs)</p>
+              <p className="text-slate-700"><strong>HbA1c:</strong> {patient.vitals?.hba1c || 'N/A'}% | <strong>FBG:</strong> {patient.vitals?.fastingGlucose || 'N/A'} mg/dL</p>
+              <p className="text-slate-700"><strong>Blood Pressure:</strong> {patient.vitals?.bloodPressure || 'N/A'}</p>
+              <p className="text-slate-700"><strong>Kidney Disease History:</strong> {patient.vitals?.kidneyDisease || (patient.vitals?.kidney_disease ? 'Yes' : 'No')}</p>
+              <p className="text-slate-700"><strong>Co-factors:</strong> {[patient.vitals?.hasHighBp && 'High BP', patient.vitals?.hasHighCholesterol && 'Cholesterol', patient.vitals?.isPregnant && 'Pregnancy', patient.vitals?.usesTobacco && 'Tobacco'].filter(Boolean).join(', ') || 'None'}</p>
+              <p className="text-slate-700"><strong>Symptoms:</strong> {[...(patient.vitals?.symptoms || []), patient.vitals?.customSymptoms].filter(Boolean).join(', ') || 'None'}</p>
+              <p className="text-slate-700"><strong>XGBoost AI Risk:</strong> {patient.ashaRiskAssessment?.riskCategory} ({patient.ashaRiskAssessment?.score}%)</p>
             </div>
 
             {/* Tier 2: Nurse Fundus & AI DR % */}
-            <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1.5">
+            <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1">
               <p className="text-[11px] font-bold text-[#073B4C] uppercase tracking-wider border-b border-slate-200 pb-1">
-                2. Retinal AI Analysis
+                2. Nurse Fundus & Retinal AI
               </p>
-              <p className="text-slate-700"><strong>DR Model Prob:</strong> <span className="font-bold text-[#073B4C]">{patient.fundusImaging?.drPercentage || 78}%</span></p>
-              <p className="text-slate-700"><strong>Classification:</strong> {patient.fundusImaging?.stage || 'Moderate NPDR'}</p>
-              <p className="text-slate-700"><strong>CSME Risk:</strong> {patient.fundusImaging?.csmeRisk || 'Moderate'}</p>
-              <p className="text-slate-700"><strong>XAI Grad-CAM:</strong> Saliency Lesions Verified</p>
+              <p className="text-slate-700"><strong>Captured By:</strong> {patient.fundusImaging?.capturedByNurse || 'Hospital Nurse'}</p>
+              <p className="text-slate-700"><strong>Eye Side:</strong> {patient.fundusImaging?.eyeSide || 'Both'}</p>
+              <p className="text-slate-700"><strong>DR Model Prob:</strong> <span className="font-bold text-[#073B4C]">{patient.fundusImaging?.drPercentage ?? 0}%</span></p>
+              <p className="text-slate-700"><strong>Classification:</strong> {patient.fundusImaging?.stage || patient.fundusImaging?.drSeverity || 'Awaiting Scan'}</p>
+              <p className="text-slate-700"><strong>CSME Risk:</strong> {patient.fundusImaging?.csmeRisk || 'Assessed'}</p>
+              <p className="text-slate-700"><strong>XAI Lesions Detected:</strong> {patient.fundusImaging?.xaiRegions?.length || 0} regions</p>
             </div>
 
             {/* Tier 3: Doctor Diagnosis */}

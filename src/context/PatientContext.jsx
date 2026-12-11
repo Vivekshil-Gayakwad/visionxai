@@ -148,9 +148,18 @@ export function PatientProvider({ children }) {
       appointmentDate: patientFormData.appointmentDate || null,
       hospitalName: patientFormData.hospitalName || (riskAssessment.needsHospitalReferral ? 'Khandala Sub-District Civil Hospital' : null),
       vitals: {
+        diabetesType: patientFormData.diabetesType || 'Type 2',
         bloodSugarYears: parseFloat(patientFormData.diabetesYears) || 0,
         hba1c: parseFloat(patientFormData.hba1c) || 6.5,
-        bloodPressure: patientFormData.bloodPressure || (patientFormData.hasHighBp ? '145/92 mmHg' : '120/80 mmHg'),
+        fastingGlucose: patientFormData.fastingGlucose ? parseFloat(patientFormData.fastingGlucose) : 135,
+        systolicBp: patientFormData.systolicBp ? parseInt(patientFormData.systolicBp, 10) : (patientFormData.hasHighBp ? 145 : 120),
+        diastolicBp: patientFormData.diastolicBp ? parseInt(patientFormData.diastolicBp, 10) : (patientFormData.hasHighBp ? 92 : 80),
+        bloodPressure: patientFormData.bloodPressure || (
+          (patientFormData.systolicBp && patientFormData.diastolicBp)
+            ? `${patientFormData.systolicBp}/${patientFormData.diastolicBp} mmHg`
+            : (patientFormData.hasHighBp ? '145/92 mmHg' : '120/80 mmHg')
+        ),
+        kidneyDisease: patientFormData.kidneyDisease || 'No',
         hasHighBp: Boolean(patientFormData.hasHighBp),
         hasHighCholesterol: Boolean(patientFormData.hasHighCholesterol),
         isPregnant: Boolean(patientFormData.isPregnant),

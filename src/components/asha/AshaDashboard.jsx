@@ -443,20 +443,20 @@ export function AshaDashboard({ selectedPatient, setSelectedPatient, onSwitchToR
                 </p>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="p-2 rounded-xl bg-[#073B4C]/60 dark:bg-[#00080C]/60 border border-[#0F5E78]/40">
-                    <p className="text-[10px] text-[#CFE2E8]">HbA1c Level</p>
-                    <p className="font-bold text-rose-400 text-sm">{selectedPatient.vitals.hba1c}%</p>
+                    <p className="text-[10px] text-[#CFE2E8]">HbA1c / FBG</p>
+                    <p className="font-bold text-rose-400 text-sm">{selectedPatient.vitals.hba1c}% <span className="text-xs text-[#CFE2E8]">/ {selectedPatient.vitals.fastingGlucose || 'N/A'} mg/dL</span></p>
                   </div>
                   <div className="p-2 rounded-xl bg-[#073B4C]/60 dark:bg-[#00080C]/60 border border-[#0F5E78]/40">
-                    <p className="text-[10px] text-[#CFE2E8]">Duration</p>
-                    <p className="font-bold text-white text-sm">{selectedPatient.vitals.bloodSugarYears} Yrs</p>
+                    <p className="text-[10px] text-[#CFE2E8]">Diabetes Type / Duration</p>
+                    <p className="font-bold text-white text-sm">{selectedPatient.vitals.diabetesType || 'Type 2'} • {selectedPatient.vitals.bloodSugarYears} Yrs</p>
                   </div>
                   <div className="p-2 rounded-xl bg-[#073B4C]/60 dark:bg-[#00080C]/60 border border-[#0F5E78]/40">
-                    <p className="text-[10px] text-[#CFE2E8]">Blood Pressure</p>
+                    <p className="text-[10px] text-[#CFE2E8]">Blood Pressure (Sys/Dia)</p>
                     <p className="font-bold text-white">{selectedPatient.vitals.bloodPressure}</p>
                   </div>
                   <div className="p-2 rounded-xl bg-[#073B4C]/60 dark:bg-[#00080C]/60 border border-[#0F5E78]/40">
-                    <p className="text-[10px] text-[#CFE2E8]">Cholesterol</p>
-                    <p className="font-bold text-white">{selectedPatient.vitals.hasHighCholesterol ? 'Yes' : 'No'}</p>
+                    <p className="text-[10px] text-[#CFE2E8]">Kidney History / Chol.</p>
+                    <p className="font-bold text-white">Kidney: {selectedPatient.vitals.kidneyDisease || 'No'} • Chol: {selectedPatient.vitals.hasHighCholesterol ? 'Yes' : 'No'}</p>
                   </div>
                 </div>
               </div>

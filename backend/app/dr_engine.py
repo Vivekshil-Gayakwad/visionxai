@@ -12,14 +12,44 @@ Integrates:
 
 import os
 import io
+import json
 import time
 import hashlib
+import threading
 import numpy as np
 import scipy.ndimage as ndi
 from PIL import Image, ImageEnhance, ImageFilter
 from typing import Dict, Any, Tuple, Optional
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+_fusion_model = None
+_fusion_features = []
+_fusion_load_lock = threading.Lock()
+_fusion_load_attempted = False
+
+
+def _load_fusion_model():
+    """Load the trained Stage 3 Multimodal Integration Classifier lazily (thread-safe)."""
+    global _fusion_model, _fusion_features, _fusion_load_attempted
+    if _fusion_load_attempted:
+        return _fusion_model, _fusion_features
+    with _fusion_load_lock:
+        if _fusion_load_attempted:
+            return _fusion_model, _fusion_features
+        try:
+            import joblib
+            fus_path = os.path.join(BASE_DIR, "ai", "models", "fusion_model.joblib")
+            feat_path = os.path.join(BASE_DIR, "ai", "models", "fusion_features.json")
+            if os.path.exists(fus_path) and os.path.exists(feat_path):
+                _fusion_model = joblib.load(fus_path)
+                with open(feat_path, "r") as f:
+                    _fusion_features = json.load(f)
+                print(f"[VisionXAI] Stage 3 Multimodal Fusion Classifier loaded ({len(_fusion_features)} features).")
+        except Exception as e:
+            print(f"[VisionXAI] Fusion model load notice: {e}")
+        _fusion_load_attempted = True
+    return _fusion_model, _fusion_features
 
 # ---------------------------------------------------------------------------
 # ONNX Deep Learning Model (EfficientNet) — Lazy-loaded singleton
@@ -227,6 +257,7 @@ def extract_retinal_biomarkers_onnx(image: Image.Image) -> Dict[str, Any]:
         "vascular_score": round(min(100.0, vasc_irreg * 35.0), 1),
         "exudate_score": round(min(100.0, final_ex * 10.0), 1),
         "grade_probabilities": grade_probabilities,
+        "raw_probs": [float(x) for x in probs],
         "model_type": "EfficientNet-B3 ONNX (Trained Deep Learning)",
         "confidence": round(confidence, 1),
         "xai_regions": cv_bio.get("xai_regions", []) if predicted_grade > 0 else [],
@@ -615,70 +646,12 @@ def compute_multimodal_clinical_fusion(
     clinical_factors: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
     """
-    Clinically Sound Multimodal Evidence Synthesis:
-    Integrates the direct optical retinal findings with systemic risk factors.
-    
-    Clinical Principles:
-    1. If the retinal fundus is clear (Base Grade 0), systemic risk does NOT invent
-       proliferative lesions; it raises the progression threat and surveillance schedule.
-    2. If microaneurysms or hemorrhages exist (Grade 1/2), high systemic risk
-       (HbA1c > 9%, prolonged diabetes, BP, symptoms) accelerates progression index.
-    3. If severe lesions (Grade 3/4) exist, immediate specialist referral is mandatory.
+    Trained ML Multimodal Evidence Integration (Model 1 XGBoost Risk + Model 2 EfficientNet-B3 ONNX):
+    Integrates retinal image class probabilities from EfficientNet-B3 ONNX with Stage 1 XGBoost
+    risk probabilities and diabetic clinical parameters using the trained Stage 3 fusion classifier.
     """
     base_grade = image_biomarkers["base_grade"]
     img_score = image_biomarkers["image_dr_score"]
-
-    if clinical_risk_score is None:
-        final_grade = base_grade
-        fused_score = img_score
-        fusion_note = "Single Modality: Derived from retinal fundus optical biomarkers."
-    else:
-        clin_score = float(clinical_risk_score)
-
-        if base_grade == 0:
-            # Clear eye: patient does NOT have DR right now
-            # Fused score reflects future progression risk
-            fused_score = 0.70 * img_score + 0.30 * min(35.0, clin_score * 0.35)
-            final_grade = 0
-            if clin_score >= 70.0:
-                fusion_note = "Clear Retina (Grade 0) with High Systemic Risk: No visible lesions present, but elevated HbA1c/BP warrants accelerated 6-month screening."
-            else:
-                fusion_note = "Clean Retina (Grade 0) with Low/Moderate Systemic Risk: Normal annual monitoring schedule."
-
-        elif base_grade == 1:
-            # Mild NPDR: early microaneurysms
-            # High clinical risk can push progression index
-            fused_score = 0.65 * img_score + 0.35 * clin_score
-            if clin_score >= 75.0 and fused_score >= 42.0:
-                final_grade = 2  # upgraded due to extreme systemic pressure and symptoms
-                fusion_note = "Mild NPDR upgraded to Grade 2 consideration due to severe glycemic/cardiovascular risk factors."
-            else:
-                final_grade = 1
-                fusion_note = "Mild NPDR: Microaneurysms confirmed. Clinical risk monitored for progression."
-
-        elif base_grade == 2:
-            # Moderate NPDR: hemorrhages & exudates
-            fused_score = 0.65 * img_score + 0.35 * clin_score
-            if clin_score >= 75.0 and fused_score >= 58.0:
-                final_grade = 3  # elevated urgency due to severe systemic progression threat
-                fusion_note = "Moderate NPDR with severe systemic glycemic/cardiovascular pressure: upgraded to Grade 3 vigilance for macular edema (CSME)."
-            else:
-                final_grade = 2
-                fusion_note = "Moderate NPDR confirmed: Intraretinal hemorrhages and lipid exudation noted."
-
-        elif base_grade == 3:
-            fused_score = 0.70 * img_score + 0.30 * clin_score
-            final_grade = 3
-            fusion_note = "Severe NPDR: Widespread retinal hemorrhages across multiple quadrants (4-2-1 rule)."
-
-        else:  # base_grade == 4
-            fused_score = 0.80 * img_score + 0.20 * clin_score
-            final_grade = 4
-            fusion_note = "Proliferative DR (PDR): Active neovascularization detected. Urgent emergency intervention required."
-
-    fused_score = float(np.clip(round(fused_score, 1), 2.0, 98.0))
-    grade_info = DR_GRADES[final_grade]
-
     grade_keys = [
         "Grade 0 — No DR",
         "Grade 1 — Mild NPDR",
@@ -687,20 +660,85 @@ def compute_multimodal_clinical_fusion(
         "Grade 4 — PDR"
     ]
 
-    # Generate grade probabilities:
-    # If the image extractor already produced real model probabilities, use those.
-    # Otherwise generate clinically-calibrated synthetic probabilities for the rule-based pipeline.
-    if "grade_probabilities" in image_biomarkers:
+    fused_grade_probs = None
+    fusion_model, fusion_features = _load_fusion_model()
+
+    if clinical_risk_score is None or fusion_model is None or not clinical_factors:
+        final_grade = base_grade
+        fused_score = img_score
+        fusion_note = (
+            "Integrated Retinal EfficientNet-B3 ONNX grading."
+            if clinical_risk_score is None else
+            f"Retinal EfficientNet-B3 grade paired with Stage 1 XGBoost Risk ({round(float(clinical_risk_score), 1)}%)."
+        )
+    else:
+        raw_probs = image_biomarkers.get("raw_probs")
+        if not raw_probs or len(raw_probs) != 5:
+            gp = image_biomarkers.get("grade_probabilities", {})
+            raw_probs = [float(gp.get(k, 20.0)) / 100.0 for k in grade_keys]
+
+        risk_probs = clinical_factors.get("risk_probabilities") or {}
+        clin_score = float(clinical_risk_score)
+        p_low = float(risk_probs.get("low", max(0.0, 100.0 - clin_score))) / 100.0
+        p_mod = float(risk_probs.get("moderate", 40.0 if 28 <= clin_score < 60 else 15.0)) / 100.0
+        p_high = float(risk_probs.get("high", clin_score if clin_score >= 60 else 10.0)) / 100.0
+        rp_sum = max(1e-6, p_low + p_mod + p_high)
+        p_low, p_mod, p_high = p_low / rp_sum, p_mod / rp_sum, p_high / rp_sum
+
+        d_type_raw = str(clinical_factors.get("diabetes_type") or clinical_factors.get("diabetesType") or "Type 2").lower()
+        d_type_num = 1.0 if ("1" in d_type_raw and "2" not in d_type_raw) else 2.0
+        kid_raw = clinical_factors.get("kidney_disease") if clinical_factors.get("kidney_disease") is not None else clinical_factors.get("kidneyDisease")
+        kid_num = 1.0 if (kid_raw is True or str(kid_raw).strip().lower() in ("yes", "true", "1", "present")) else 0.0
+        sym_list = clinical_factors.get("symptoms") or []
+        sym_count = float(clinical_factors.get("symptom_count") if clinical_factors.get("symptom_count") is not None else len(sym_list))
+
+        row_map = {
+            "p_img_0": float(raw_probs[0]),
+            "p_img_1": float(raw_probs[1]),
+            "p_img_2": float(raw_probs[2]),
+            "p_img_3": float(raw_probs[3]),
+            "p_img_4": float(raw_probs[4]),
+            "p_risk_low": p_low,
+            "p_risk_mod": p_mod,
+            "p_risk_high": p_high,
+            "hba1c": float(clinical_factors.get("hba1c") or 6.8),
+            "fasting_glucose": float(clinical_factors.get("fasting_glucose") or clinical_factors.get("fastingGlucose") or 135.0),
+            "diabetes_duration": float(clinical_factors.get("diabetes_duration") or clinical_factors.get("bloodSugarYears") or 5.0),
+            "systolic_bp": float(clinical_factors.get("systolic_bp") or clinical_factors.get("systolicBp") or 130.0),
+            "diastolic_bp": float(clinical_factors.get("diastolic_bp") or clinical_factors.get("diastolicBp") or 82.0),
+            "kidney_disease": kid_num,
+            "diabetes_type": d_type_num,
+            "symptom_count": sym_count,
+        }
+        import pandas as pd
+        X_fus = pd.DataFrame([[row_map[c] for c in fusion_features]], columns=fusion_features)
+        fus_probs = fusion_model.predict_proba(X_fus)[0]
+        p_fus_dr = float(np.sum(fus_probs[1:]))
+        if p_fus_dr > 0.50 or float(np.sum(raw_probs[1:])) > 0.50:
+            dr_sub = fus_probs[1:]
+            final_grade = 1 + int(np.argmax(dr_sub))
+        else:
+            final_grade = int(np.argmax(fus_probs))
+
+        fused_grade_probs = {grade_keys[i]: round(float(fus_probs[i]) * 100.0, 1) for i in range(5)}
+        grade_anchors = [8.0, 26.0, 52.0, 74.0, 92.0]
+        expected_severity = float(sum(fus_probs[i] * grade_anchors[i] for i in range(5)))
+        fused_score = float(np.clip(round(0.75 * expected_severity + 0.25 * clin_score, 1), 2.0, 98.0))
+        fusion_note = (
+            f"ML Integrated Diagnosis (EfficientNet-B3 ONNX + XGBoost Clinical Risk {clin_score:.1f}%): "
+            f"Predicted {DR_GRADES[final_grade]['severity']} via trained Stage 3 multimodal classifier."
+        )
+
+    fused_score = float(np.clip(round(fused_score, 1), 2.0, 98.0))
+    grade_info = DR_GRADES[final_grade]
+
+    if fused_grade_probs is not None:
+        grade_distribution = fused_grade_probs
+    elif "grade_probabilities" in image_biomarkers:
         grade_distribution = image_biomarkers["grade_probabilities"]
     else:
-        probs = [2.0, 2.0, 2.0, 2.0, 2.0]
-        probs[final_grade] = 68.0
-        if final_grade > 0: probs[final_grade - 1] = 20.0
-        if final_grade < 4: probs[final_grade + 1] = 8.0
-        total = sum(probs)
-        grade_distribution = {
-            grade_keys[i]: round(probs[i] / total * 100, 1) for i in range(5)
-        }
+        raw_probs = image_biomarkers.get("raw_probs") or [0.2, 0.2, 0.2, 0.2, 0.2]
+        grade_distribution = {grade_keys[i]: round(float(raw_probs[i]) * 100.0, 1) for i in range(5)}
 
     # Clinical findings list tailored to grade & measured metrics
     findings = []

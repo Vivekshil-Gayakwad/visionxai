@@ -288,21 +288,51 @@ export function DoctorReportEditor({ patientId, onSelectPatientId, onOpenNotify,
               </span>
             </div>
 
-            {/* Vitals Grid */}
-            <div className="grid grid-cols-3 gap-3 text-center text-xs">
+            {/* Vitals Grid (Complete ASHA Clinical & Diabetic Parameters) */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-center text-xs">
               <div className="p-3 rounded-2xl bg-[#052631] border border-[#0F5E78]">
-                <p className="text-[#CFE2E8]">{t('hba1cLevel')}</p>
-                <p className="text-base font-bold text-white mt-0.5">{currentPatient.vitals?.hba1c || '7.8'}%</p>
+                <p className="text-[#CFE2E8]">{t('hba1cLevel')} / FBG</p>
+                <p className="text-sm font-bold text-white mt-0.5">{currentPatient.vitals?.hba1c || '7.8'}% • {currentPatient.vitals?.fastingGlucose || 'N/A'} mg/dL</p>
               </div>
               <div className="p-3 rounded-2xl bg-[#052631] border border-[#0F5E78]">
                 <p className="text-[#CFE2E8]">{t('bloodPressure')}</p>
-                <p className="text-base font-bold text-white mt-0.5">{currentPatient.vitals?.bloodPressure || '135/85'}</p>
+                <p className="text-sm font-bold text-white mt-0.5">{currentPatient.vitals?.bloodPressure || '135/85 mmHg'}</p>
               </div>
               <div className="p-3 rounded-2xl bg-[#052631] border border-[#0F5E78]">
-                <p className="text-[#CFE2E8]">{t('diabetesDuration')}</p>
-                <p className="text-base font-bold text-white mt-0.5">{currentPatient.vitals?.bloodSugarYears || '6'} Yrs</p>
+                <p className="text-[#CFE2E8]">Diabetes Type / Duration</p>
+                <p className="text-sm font-bold text-white mt-0.5">{currentPatient.vitals?.diabetesType || 'Type 2'} • {currentPatient.vitals?.bloodSugarYears || '6'} Yrs</p>
+              </div>
+              <div className="p-3 rounded-2xl bg-[#052631] border border-[#0F5E78]">
+                <p className="text-[#CFE2E8]">Kidney History</p>
+                <p className="text-sm font-bold text-white mt-0.5">{currentPatient.vitals?.kidneyDisease || 'No'}</p>
+              </div>
+              <div className="p-3 rounded-2xl bg-[#052631] border border-[#0F5E78]">
+                <p className="text-[#CFE2E8]">Co-factors</p>
+                <p className="text-[11px] font-bold text-[#FFD166] mt-0.5">
+                  {[
+                    currentPatient.vitals?.hasHighBp && 'High BP',
+                    currentPatient.vitals?.hasHighCholesterol && 'Cholesterol',
+                    currentPatient.vitals?.isPregnant && 'Pregnancy',
+                    currentPatient.vitals?.usesTobacco && 'Tobacco'
+                  ].filter(Boolean).join(', ') || 'None'}
+                </p>
+              </div>
+              <div className="p-3 rounded-2xl bg-[#052631] border border-[#0F5E78]">
+                <p className="text-[#CFE2E8]">ASHA / Nurse Team</p>
+                <p className="text-[11px] font-bold text-[#CFE2E8] mt-0.5 truncate" title={`${currentPatient.registeredByAsha || ''} | ${currentPatient.fundusImaging?.capturedByNurse || ''}`}>
+                  {currentPatient.registeredByAsha?.split('(')[0]?.trim() || 'ASHA'} • {currentPatient.fundusImaging?.capturedByNurse?.split('(')[0]?.trim() || 'Pending Nurse'}
+                </p>
               </div>
             </div>
+
+            {(currentPatient.vitals?.symptoms?.length > 0 || currentPatient.vitals?.customSymptoms) && (
+              <div className="p-3 rounded-2xl bg-[#052631] border border-[#0F5E78] text-xs space-y-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#FFD166]">Reported Ocular Symptoms (ASHA Survey)</p>
+                <p className="text-[#CFE2E8]">
+                  {[...(currentPatient.vitals?.symptoms || []), currentPatient.vitals?.customSymptoms].filter(Boolean).join(', ')}
+                </p>
+              </div>
+            )}
 
             {/* ASHA Risk Score & Referral Reason */}
             {currentPatient.ashaRiskAssessment && (

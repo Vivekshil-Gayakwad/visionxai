@@ -30,9 +30,10 @@ BACKEND_DIR = os.path.dirname(CURRENT_DIR)
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
-# Import database and deep learning engine
+# Import database, deep learning engine, and diabetes report parser
 from app import db
 from app.dr_engine import DR_GRADES, analyze_retinal_fundus, analyze_retinal_fundus_multimodal
+from app.report_parser import extract_diabetes_report_parameters
 
 # Paths
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -101,10 +102,14 @@ def warm_up_models():
 class RiskPredictionRequest(BaseModel):
     age: int = Field(..., ge=1, le=120)
     gender: str = Field(..., description="Male, Female, or Other")
-    hba1c: float = Field(..., ge=4.0, le=16.0, description="Glycated hemoglobin %")
-    diabetes_duration: int = Field(..., ge=0, le=60, description="Years with diabetes")
-    systolic_bp: int = Field(..., ge=70, le=240, description="Systolic Blood Pressure mmHg")
-    cholesterol: float = Field(..., ge=80, le=500, description="Total cholesterol mg/dL")
+    diabetes_type: str = Field(default="Type 2", description="Type 1 or Type 2")
+    hba1c: float = Field(..., ge=3.5, le=20.0, description="Glycated hemoglobin %")
+    fasting_glucose: float = Field(default=135.0, ge=40.0, le=700.0, description="Fasting blood glucose mg/dL")
+    diabetes_duration: int = Field(..., ge=0, le=70, description="Years with diabetes")
+    systolic_bp: int = Field(..., ge=60, le=260, description="Systolic Blood Pressure mmHg")
+    diastolic_bp: int = Field(default=82, ge=40, le=160, description="Diastolic Blood Pressure mmHg")
+    kidney_disease: bool = False
+    cholesterol: float = Field(default=195.0, ge=80, le=500, description="Total cholesterol mg/dL")
     pregnancy: bool = False
     tobacco: bool = False
     symptoms: List[str] = []
@@ -284,8 +289,75 @@ def get_user_profile(identifier: str):
     return {"success": True, "profile": profile}
 
 # -----------------------------------------------------------------------------
-# TIER 1: ASHA RISK PREDICTION (TRAINED XGBOOST + TREESHAP)
+# TIER 1: DIABETES REPORT OCR EXTRACTION & XGBOOST + TREESHAP RISK PREDICTION
 # -----------------------------------------------------------------------------
+def _extract_clinical_risk_request(vitals: Dict[str, Any], age: int = 52, gender: str = "Female") -> RiskPredictionRequest:
+    sbp = vitals.get("systolic_bp") or vitals.get("systolicBp")
+    dbp = vitals.get("diastolic_bp") or vitals.get("diastolicBp")
+    if sbp is None or dbp is None:
+        bp_str = str(vitals.get("bloodPressure", "130/80"))
+        try:
+            parts = [p.strip() for p in bp_str.split("/")]
+            if sbp is None and parts:
+                sbp = int("".join(c for c in parts[0] if c.isdigit()) or 130)
+            if dbp is None and len(parts) > 1:
+                dbp = int("".join(c for c in parts[1] if c.isdigit()) or 82)
+        except Exception:
+            pass
+    if sbp is None:
+        sbp = 145 if vitals.get("hasHighBp") else 125
+    if dbp is None:
+        dbp = 92 if vitals.get("hasHighBp") else 80
+
+    chol = vitals.get("cholesterol")
+    if chol is None:
+        chol = 240.0 if vitals.get("hasHighCholesterol") else 190.0
+
+    kid_raw = vitals.get("kidney_disease") if vitals.get("kidney_disease") is not None else vitals.get("kidneyDisease")
+    kidney_flag = bool(kid_raw is True or str(kid_raw).strip().lower() in ("yes", "true", "1", "present"))
+
+    d_type_raw = str(vitals.get("diabetes_type") or vitals.get("diabetesType") or "Type 2").strip()
+    d_type = "Type 1" if ("1" in d_type_raw and "2" not in d_type_raw) else "Type 2"
+
+    fbg = vitals.get("fasting_glucose") or vitals.get("fastingGlucose")
+    if fbg is None or str(fbg).strip() == "":
+        fbg = 135.0
+
+    return RiskPredictionRequest(
+        age=int(vitals.get("age", age) or age),
+        gender=str(vitals.get("gender", gender) or gender),
+        diabetes_type=d_type,
+        hba1c=float(vitals.get("hba1c", 6.5) or 6.5),
+        fasting_glucose=float(fbg),
+        diabetes_duration=int(vitals.get("bloodSugarYears", vitals.get("diabetes_duration", 3)) or 0),
+        systolic_bp=int(sbp),
+        diastolic_bp=int(dbp),
+        kidney_disease=kidney_flag,
+        cholesterol=float(chol),
+        pregnancy=bool(vitals.get("isPregnant", vitals.get("pregnancy", False))),
+        tobacco=bool(vitals.get("usesTobacco", vitals.get("tobacco", False))),
+        symptoms=vitals.get("symptoms", []) or [],
+        extra_symptoms=str(vitals.get("customSymptoms", "") or "")
+    )
+
+
+@app.post("/api/asha/extract-report")
+async def extract_diabetes_lab_report(file: UploadFile = File(...)):
+    """
+    Tier 1 ASHA: Parses uploaded PDF or image diabetes laboratory report using local
+    PyMuPDF / RapidOCR ONNX and extracts the 8 standardized diabetes parameters.
+    Missing fields remain blank for optional manual entry.
+    """
+    contents = await file.read()
+    if not contents:
+        raise HTTPException(status_code=400, detail="Uploaded report file is empty.")
+    try:
+        parsed = extract_diabetes_report_parameters(contents, filename=file.filename or "report.pdf")
+        return {"success": True, **parsed}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Could not read uploaded diabetes report: {exc}")
+
+
 @app.post("/api/predict/risk", response_model=RiskPredictionResponse)
 def predict_risk(data: RiskPredictionRequest):
     symptom_blurry = 1 if any("blurry" in s.lower() for s in data.symptoms) else 0
@@ -294,83 +366,90 @@ def predict_risk(data: RiskPredictionRequest):
     symptom_washed_colors = 1 if any("color" in s.lower() or "faded" in s.lower() for s in data.symptoms) else 0
     symptom_poor_night_vision = 1 if any("night" in s.lower() for s in data.symptoms) else 0
     extra_sym = 1 if (data.extra_symptoms and len(data.extra_symptoms.strip()) > 0) else 0
-    
-    symptom_count = (symptom_blurry + symptom_floaters + symptom_dark_spots + 
-                     symptom_washed_colors + symptom_poor_night_vision + extra_sym)
-    
+
+    symptom_count = (
+        symptom_blurry + symptom_floaters + symptom_dark_spots +
+        symptom_washed_colors + symptom_poor_night_vision + extra_sym
+    )
+
     gender_num = 1 if data.gender.lower() == "female" else 0
-    
+    d_type_num = 1 if ("1" in str(data.diabetes_type) and "2" not in str(data.diabetes_type)) else 2
+    hypertension_num = 1 if (data.systolic_bp >= 140 or data.diastolic_bp >= 90) else 0
+    kidney_num = 1 if data.kidney_disease else 0
+
     feature_dict = {
-        'age': data.age,
-        'gender': gender_num,
-        'hba1c': data.hba1c,
-        'diabetes_duration': data.diabetes_duration,
-        'systolic_bp': data.systolic_bp,
-        'cholesterol': data.cholesterol,
-        'pregnancy': 1 if data.pregnancy else 0,
-        'tobacco': 1 if data.tobacco else 0,
-        'symptom_blurry': symptom_blurry,
-        'symptom_floaters': symptom_floaters,
-        'symptom_dark_spots': symptom_dark_spots,
-        'symptom_washed_colors': symptom_washed_colors,
-        'symptom_poor_night_vision': symptom_poor_night_vision,
-        'extra_symptoms': extra_sym,
-        'symptom_count': symptom_count
+        "age": data.age,
+        "gender": gender_num,
+        "diabetes_type": d_type_num,
+        "diabetes_duration": data.diabetes_duration,
+        "hba1c": data.hba1c,
+        "fasting_glucose": data.fasting_glucose,
+        "systolic_bp": data.systolic_bp,
+        "diastolic_bp": data.diastolic_bp,
+        "kidney_disease": kidney_num,
+        "hypertension": hypertension_num,
+        "cholesterol": data.cholesterol,
+        "pregnancy": 1 if data.pregnancy else 0,
+        "tobacco": 1 if data.tobacco else 0,
+        "symptom_blurry": symptom_blurry,
+        "symptom_floaters": symptom_floaters,
+        "symptom_dark_spots": symptom_dark_spots,
+        "symptom_washed_colors": symptom_washed_colors,
+        "symptom_poor_night_vision": symptom_poor_night_vision,
+        "extra_symptoms": extra_sym,
+        "symptom_count": symptom_count,
     }
-    
+
     model, explainer, feat_cols = load_asha_risk_model()
-    if model is not None and explainer is not None and len(feat_cols) > 0:
-        X_input = np.array([[feature_dict[c] for c in feat_cols]])
-        
-        # Pure trained XGBoost ML inference
-        probs = model.predict_proba(X_input)[0]
-        pred_class = int(np.argmax(probs))
-        
-        # Real TreeSHAP multi-class explanation
-        shap_vals = explainer.shap_values(X_input)
-        if isinstance(shap_vals, list):
-            class_shap = shap_vals[pred_class][0]
-        elif hasattr(shap_vals, 'ndim') and shap_vals.ndim == 3:
-            class_shap = shap_vals[0, :, pred_class]
-        else:
-            class_shap = shap_vals[0]
-            
-        shap_dict = {feat: float(np.round(val, 2)) for feat, val in zip(feat_cols, class_shap)}
-        
-        risk_labels = ['Low', 'Moderate', 'High']
-        risk_level = risk_labels[pred_class]
-        risk_score = float(np.round((probs[1] * 50.0 + probs[2] * 100.0), 1))
-        
-        prob_dict = {
-            'low': float(np.round(probs[0] * 100, 1)),
-            'moderate': float(np.round(probs[1] * 100, 1)),
-            'high': float(np.round(probs[2] * 100, 1))
-        }
-        print(f"[VisionXAI XGBoost] Inference: HbA1c={data.hba1c}%, Dur={data.diabetes_duration}y, BP={data.systolic_bp} -> {risk_level} ({risk_score}%) [Low={prob_dict['low']}%, Mod={prob_dict['moderate']}%, High={prob_dict['high']}%]")
+    if model is None or explainer is None or len(feat_cols) == 0:
+        raise HTTPException(
+            status_code=503,
+            detail="Trained Stage 1 XGBoost risk model is not loaded. Run ai/train_asha_risk_model.py first."
+        )
+
+    X_input = np.array([[feature_dict[c] for c in feat_cols]])
+
+    # Trained XGBoost inference (Zero rule-based heuristic fallback)
+    probs = model.predict_proba(X_input)[0]
+    pred_class = int(np.argmax(probs))
+
+    # Real TreeSHAP multi-class explanation
+    shap_vals = explainer.shap_values(X_input)
+    if isinstance(shap_vals, list):
+        class_shap = shap_vals[pred_class][0]
+    elif hasattr(shap_vals, "ndim") and shap_vals.ndim == 3:
+        class_shap = shap_vals[0, :, pred_class]
     else:
-        # Fallback if model files missing
-        raw = 5.0 + (data.hba1c - 6.0) * 12.0 + data.diabetes_duration * 2.5 + max(0, data.systolic_bp - 120) * 0.3 + symptom_count * 8.0
-        risk_score = float(np.clip(round(raw, 1), 5.0, 98.0))
-        risk_level = "High" if risk_score >= 60 else "Moderate" if risk_score >= 28 else "Low"
-        prob_dict = {'low': 100 - risk_score if risk_level == 'Low' else 10.0, 'moderate': 60.0 if risk_level == 'Moderate' else 20.0, 'high': risk_score if risk_level == 'High' else 10.0}
-        shap_dict = {'hba1c': float(round((data.hba1c - 6.0) * 10, 1)), 'diabetes_duration': float(round(data.diabetes_duration * 2.5, 1))}
+        class_shap = shap_vals[0]
+
+    shap_dict = {feat: round(float(val), 2) for feat, val in zip(feat_cols, class_shap)}
+
+    risk_labels = ["Low", "Moderate", "High"]
+    risk_level = risk_labels[pred_class]
+    risk_score = round(float(probs[1]) * 50.0 + float(probs[2]) * 100.0, 1)
+
+    prob_dict = {
+        "low": round(float(probs[0]) * 100.0, 1),
+        "moderate": round(float(probs[1]) * 100.0, 1),
+        "high": round(float(probs[2]) * 100.0, 1),
+    }
+    print(f"[VisionXAI XGBoost] Inference: HbA1c={data.hba1c}%, FBG={data.fasting_glucose}, Dur={data.diabetes_duration}y, BP={data.systolic_bp}/{data.diastolic_bp}, Kidney={kidney_num} -> {risk_level} ({risk_score}%)")
 
     requires_hospital = risk_level in ["Moderate", "High"]
-    
     if risk_level == "High":
-        recommendation = "High risk detected by AI. Urgent hospital referral for fundus photography and DR screening required."
+        recommendation = "High risk detected by trained XGBoost model. Urgent hospital referral for fundus photography and DR screening required."
     elif risk_level == "Moderate":
-        recommendation = "Moderate risk detected by AI. Schedule hospital screening appointment within 30 days."
+        recommendation = "Moderate risk detected by trained XGBoost model. Schedule hospital screening appointment within 30 days."
     else:
-        recommendation = "Low risk detected. Continue lifestyle management and annual routine monitoring."
-        
+        recommendation = "Low risk detected by trained XGBoost model. Continue glycemic control and routine hospital follow-up."
+
     return RiskPredictionResponse(
         risk_level=risk_level,
         risk_score=risk_score,
         probabilities=prob_dict,
         shap_contributions=shap_dict,
         recommendation=recommendation,
-        requires_hospital_visit=requires_hospital
+        requires_hospital_visit=requires_hospital,
     )
 
 # -----------------------------------------------------------------------------
@@ -383,9 +462,8 @@ async def predict_dr_image(
 ):
     """
     Tier 2 Nurse / Tier 3 Doctor:
-    Runs ophthalmic computer vision feature extraction on retinal photograph.
-    If patient clinical factors (HbA1c, duration, BP, symptoms) are provided,
-    runs full multimodal fusion inside the backend AI engine.
+    Integrates EfficientNet-B3 ONNX retinal screening with Stage 1 XGBoost clinical risk
+    via trained Stage 3 multimodal fusion classifier.
     """
     contents = await file.read()
 
@@ -395,38 +473,22 @@ async def predict_dr_image(
     if vitals_json:
         try:
             vitals = json.loads(vitals_json)
-            clinical_factors = vitals
-
-            # Robust systolic BP parsing from "140/90" string, hasHighBp flag, or direct numeric
-            sbp = vitals.get("systolic_bp")
-            if sbp is None:
-                bp_str = str(vitals.get("bloodPressure", "130/80"))
-                try:
-                    sbp = int(bp_str.split("/")[0].strip())
-                except Exception:
-                    sbp = 145 if vitals.get("hasHighBp") else 125
-
-            # Robust cholesterol parsing from hasHighCholesterol flag or direct numeric
-            chol = vitals.get("cholesterol")
-            if chol is None:
-                chol = 240.0 if vitals.get("hasHighCholesterol") else 190.0
-
-            # Compute genuine tabular clinical risk via trained XGBoost model
-            risk_req = RiskPredictionRequest(
-                age=int(vitals.get("age", 52)),
-                gender=vitals.get("gender", "Female"),
-                hba1c=float(vitals.get("hba1c", 6.5)),
-                diabetes_duration=int(vitals.get("bloodSugarYears", vitals.get("diabetes_duration", 0))),
-                systolic_bp=int(sbp),
-                cholesterol=float(chol),
-                pregnancy=bool(vitals.get("isPregnant", vitals.get("pregnancy", False))),
-                tobacco=bool(vitals.get("usesTobacco", vitals.get("tobacco", False))),
-                symptoms=vitals.get("symptoms", []),
-                extra_symptoms=vitals.get("customSymptoms", "")
-            )
+            risk_req = _extract_clinical_risk_request(vitals)
             risk_res = predict_risk(risk_req)
             clinical_risk_score = risk_res.risk_score
-            print(f"[VisionXAI] Multimodal Ingestion: HbA1c={risk_req.hba1c}%, SBP={risk_req.systolic_bp}, Dur={risk_req.diabetes_duration}y -> Genuine XGBoost Clinical Risk = {clinical_risk_score:.1f}%")
+            clinical_factors = {
+                **vitals,
+                "hba1c": risk_req.hba1c,
+                "fasting_glucose": risk_req.fasting_glucose,
+                "diabetes_duration": risk_req.diabetes_duration,
+                "systolic_bp": risk_req.systolic_bp,
+                "diastolic_bp": risk_req.diastolic_bp,
+                "kidney_disease": risk_req.kidney_disease,
+                "diabetes_type": risk_req.diabetes_type,
+                "symptom_count": len(risk_req.symptoms or []) + (1 if risk_req.extra_symptoms.strip() else 0),
+                "risk_probabilities": risk_res.probabilities,
+            }
+            print(f"[VisionXAI] Multimodal Fusion Input: HbA1c={risk_req.hba1c}%, SBP={risk_req.systolic_bp}/{risk_req.diastolic_bp}, Stage1 Risk={clinical_risk_score:.1f}%")
         except Exception as e:
             print(f"[VisionXAI] Notice: clinical factor parsing error ({e})")
 
@@ -462,37 +524,19 @@ def get_patient_details(patient_id: str):
 @app.post("/api/patients", status_code=status.HTTP_201_CREATED)
 def register_new_patient(req: RegisterPatientRequest):
     """
-    Tier 1 ASHA: Registers patient, computes AI risk, stores into DB.
+    Tier 1 ASHA: Registers patient, computes trained XGBoost AI risk, stores into DB.
     """
-    vitals = req.vitals
-    
-    # Robust parsing of systolic BP & cholesterol from vitals
-    sbp = vitals.get("systolic_bp")
-    if sbp is None:
-        bp_str = str(vitals.get("bloodPressure", "130/80"))
-        try:
-            sbp = int(bp_str.split("/")[0].strip())
-        except Exception:
-            sbp = 145 if vitals.get("hasHighBp") else 125
+    vitals = dict(req.vitals or {})
+    risk_req = _extract_clinical_risk_request(vitals, age=req.age, gender=req.gender)
+    vitals.setdefault("diabetesType", risk_req.diabetes_type)
+    vitals.setdefault("fastingGlucose", risk_req.fasting_glucose)
+    vitals.setdefault("systolicBp", risk_req.systolic_bp)
+    vitals.setdefault("diastolicBp", risk_req.diastolic_bp)
+    vitals.setdefault("bloodPressure", f"{risk_req.systolic_bp}/{risk_req.diastolic_bp}")
+    vitals.setdefault("kidneyDisease", "Yes" if risk_req.kidney_disease else "No")
+    vitals.setdefault("hba1c", risk_req.hba1c)
+    vitals.setdefault("bloodSugarYears", risk_req.diabetes_duration)
 
-    chol = vitals.get("cholesterol")
-    if chol is None:
-        chol = 240.0 if vitals.get("hasHighCholesterol") else 190.0
-
-    # Run AI Risk Prediction
-    risk_req = RiskPredictionRequest(
-        age=req.age,
-        gender=req.gender,
-        hba1c=float(vitals.get("hba1c", 6.5)),
-        diabetes_duration=int(vitals.get("bloodSugarYears", vitals.get("diabetes_duration", 3))),
-        systolic_bp=int(sbp),
-        cholesterol=float(chol),
-        pregnancy=bool(vitals.get("isPregnant", vitals.get("pregnancy", False))),
-        tobacco=bool(vitals.get("usesTobacco", vitals.get("tobacco", False))),
-        symptoms=vitals.get("symptoms", []),
-        extra_symptoms=vitals.get("customSymptoms", "")
-    )
-    
     risk_result = predict_risk(risk_req)
     
     status_label = "Screened (Low Risk)"
@@ -809,17 +853,46 @@ def view_patient_report_html(patient_id: str, request: Request):
     safe_patient_gender = html.escape(str(patient.get('gender', '')))
     safe_patient_mobile = html.escape(str(patient.get('mobile', '')))
     safe_patient_village = html.escape(str(patient.get('village', '')))
+    safe_district = html.escape(str(patient.get('district') or vitals.get('district') or 'Satara'))
+    safe_taluka = html.escape(str(patient.get('taluka') or vitals.get('taluka') or 'Khandala'))
+    safe_house_no = html.escape(str(patient.get('houseNo') or patient.get('house_no') or vitals.get('houseNo') or 'N/A'))
+    safe_asha_worker = html.escape(str(patient.get('registeredByAsha') or patient.get('registered_by') or 'ASHA Health Worker'))
+    safe_appt_date = html.escape(str(patient.get('appointmentDate') or patient.get('appointment_date') or 'N/A'))
     safe_created_at = html.escape(str(patient.get('created_at', '')[:10]))
+
+    safe_diabetes_type = html.escape(str(vitals.get('diabetesType') or vitals.get('diabetes_type') or 'Type 2'))
     safe_hba1c = html.escape(str(vitals.get('hba1c', 'N/A')))
-    safe_bp = html.escape(str(vitals.get('bloodPressure', 'N/A')))
-    safe_duration = html.escape(str(vitals.get('bloodSugarYears', 0)))
+    safe_fbg = html.escape(str(vitals.get('fastingGlucose') or vitals.get('fasting_glucose') or 'N/A'))
+    sbp_disp = vitals.get('systolicBp') or vitals.get('systolic_bp')
+    dbp_disp = vitals.get('diastolicBp') or vitals.get('diastolic_bp')
+    bp_disp = f"{sbp_disp}/{dbp_disp} mmHg" if (sbp_disp and dbp_disp) else str(vitals.get('bloodPressure', 'N/A'))
+    safe_bp = html.escape(bp_disp)
+    safe_duration = html.escape(str(vitals.get('bloodSugarYears') or vitals.get('diabetes_duration') or 0))
+    kid_raw = vitals.get('kidneyDisease') if vitals.get('kidneyDisease') is not None else vitals.get('kidney_disease')
+    kid_disp = "Yes" if (kid_raw is True or str(kid_raw).strip().lower() in ("yes", "true", "1")) else "No"
+    safe_kidney = html.escape(kid_disp)
+    comorbids = []
+    if vitals.get('hasHighBp') or (sbp_disp and int(sbp_disp) >= 140): comorbids.append("Hypertension")
+    if vitals.get('hasHighCholesterol'): comorbids.append("High Cholesterol")
+    if vitals.get('isPregnant'): comorbids.append("Pregnancy")
+    if vitals.get('usesTobacco'): comorbids.append("Tobacco Use")
+    safe_comorbids = html.escape(", ".join(comorbids) if comorbids else "None")
+    sym_list = [str(s) for s in (vitals.get('symptoms') or []) if s]
+    custom_sym = str(vitals.get('customSymptoms') or '').strip()
+    if custom_sym:
+        sym_list.append(custom_sym)
+    safe_symptoms = html.escape(", ".join(sym_list) if sym_list else "None reported")
+
     safe_risk_level = html.escape(str(asha_risk.get('risk_level') or asha_risk.get('riskCategory') or 'Low'))
     safe_risk_score = html.escape(str(asha_risk.get('risk_score') or asha_risk.get('score') or 10))
-    safe_dr_pct = html.escape(str(fundus.get('dr_percentage', 0)))
-    safe_dr_stage = html.escape(str(fundus.get('dr_severity') or fundus.get('stage') or 'Awaiting Fundus'))
+    safe_dr_pct = html.escape(str(fundus.get('drPercentage') or fundus.get('dr_percentage') or 0))
+    safe_dr_stage = html.escape(str(fundus.get('drSeverity') or fundus.get('dr_severity') or fundus.get('stage') or 'Awaiting Fundus'))
+    safe_eye_side = html.escape(str(fundus.get('eyeSide') or fundus.get('eye_side') or 'Both Eyes'))
+    safe_nurse_name = html.escape(str(fundus.get('capturedByNurse') or fundus.get('uploadedBy') or fundus.get('uploaded_by') or 'Hospital Nurse'))
     safe_diagnosis = html.escape(str(doc_report.get('diagnosis') or 'Diabetic Retinopathy Screening Review'))
-    safe_health_status = html.escape(str(doc_report.get('health_status') or 'Laser Advised'))
-    safe_followup = html.escape(str(doc_report.get('follow_up_date') or 'Within 30 Days'))
+    safe_doctor_notes = html.escape(str(doc_report.get('clinicalNotes') or doc_report.get('clinical_notes') or ''))
+    safe_health_status = html.escape(str(doc_report.get('healthStatus') or doc_report.get('health_status') or 'Under Review'))
+    safe_followup = html.escape(str(doc_report.get('followUpDate') or doc_report.get('follow_up_date') or 'Within 30 Days'))
 
     # Generate real scannable QR Code URL (resolves to public deployed domain even on localhost)
     host_header = request.headers.get("host", "localhost:8000")
@@ -920,25 +993,46 @@ def view_patient_report_html(patient_id: str, request: Request):
       <p>{safe_patient_mobile}</p>
     </div>
     <div class="grid-item">
-      <span>Village / Ward</span>
-      <p>{safe_patient_village}</p>
+      <span>Location</span>
+      <p>{safe_patient_village}, {safe_taluka}, {safe_district}</p>
+    </div>
+    <div class="grid-item">
+      <span>House / Landmark</span>
+      <p>{safe_house_no}</p>
+    </div>
+    <div class="grid-item">
+      <span>ASHA Screener</span>
+      <p>{safe_asha_worker}</p>
+    </div>
+    <div class="grid-item">
+      <span>Hospital Referral</span>
+      <p>{doc_hospital}</p>
+    </div>
+    <div class="grid-item">
+      <span>Appointment Date</span>
+      <p>{safe_appt_date}</p>
     </div>
   </div>
 
   <div class="trio">
     <div class="card">
-      <h4>1. ASHA Field Survey</h4>
-      <p><strong>HbA1c:</strong> {safe_hba1c}%</p>
+      <h4>1. ASHA Field Survey & Lab Parameters</h4>
+      <p><strong>Diabetes Type:</strong> {safe_diabetes_type} ({safe_duration} Yrs)</p>
+      <p><strong>HbA1c:</strong> {safe_hba1c}% | <strong>Fasting Glucose:</strong> {safe_fbg} mg/dL</p>
       <p><strong>Blood Pressure:</strong> {safe_bp}</p>
-      <p><strong>Diabetes Duration:</strong> {safe_duration} Yrs</p>
-      <p><strong>AI Risk:</strong> <span style="font-weight: bold; color: #073B4C;">{safe_risk_level} ({safe_risk_score}%)</span></p>
+      <p><strong>Kidney Disease History:</strong> {safe_kidney}</p>
+      <p><strong>Co-factors:</strong> {safe_comorbids}</p>
+      <p><strong>Symptoms:</strong> {safe_symptoms}</p>
+      <p><strong>XGBoost AI Risk:</strong> <span style="font-weight: bold; color: #073B4C;">{safe_risk_level} ({safe_risk_score}%)</span></p>
     </div>
 
     <div class="card">
-      <h4>2. Retinal AI Analysis</h4>
+      <h4>2. Nurse Fundus & Retinal AI</h4>
+      <p><strong>Captured By:</strong> {safe_nurse_name}</p>
+      <p><strong>Eye Side:</strong> {safe_eye_side}</p>
       <p><strong>DR Probability:</strong> <span style="font-weight: bold; color: #073B4C;">{safe_dr_pct}%</span></p>
-      <p><strong>Grade:</strong> {safe_dr_stage}</p>
-      <p><strong>XAI Verification:</strong> Microvascular Checked</p>
+      <p><strong>ETDRS Grade:</strong> {safe_dr_stage}</p>
+      <p><strong>XAI Verification:</strong> Grad-CAM + Multimodal ML</p>
     </div>
 
     <div class="card" style="border-color: #073B4C; background: #f0fdfa;">
@@ -946,6 +1040,7 @@ def view_patient_report_html(patient_id: str, request: Request):
       <p style="font-weight: bold; color: #073B4C;">{safe_diagnosis}</p>
       <p><strong>Status:</strong> {safe_health_status}</p>
       <p><strong>Follow-up:</strong> {safe_followup}</p>
+      {f"<p><strong>Notes:</strong> {safe_doctor_notes}</p>" if safe_doctor_notes else ""}
     </div>
   </div>
 

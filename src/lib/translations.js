@@ -422,7 +422,22 @@ export const translations = {
     sightThreateningDr: "Sight-Threatening DR",
     vsDistrictAvg: "Vs District Average",
     villageLevelBreakdown: "Village-Level DR Rate Breakdown",
-    comparativeTalukaTitle: "Comparative DR Analysis Across Talukas"
+    comparativeTalukaTitle: "Comparative DR Analysis Across Talukas",
+
+    // Diabetes Report Upload & 8 Structured Parameters
+    uploadDiabetesReport: "Upload Patient Diabetes Report (Auto-Fill)",
+    uploadDiabetesReportHint: "Upload PDF or photo of diabetes lab report (extracts Age, Type, Duration, HbA1c, Fasting Glucose, Systolic/Diastolic BP, Kidney History). Blank fields can be filled manually.",
+    extractingReport: "Reading report & extracting parameters...",
+    diabetesTypeLabel: "Diabetes Type",
+    fastingGlucoseLabel: "Fasting Blood Glucose (mg/dL)",
+    systolicBpLabel: "Systolic BP (mmHg)",
+    diastolicBpLabel: "Diastolic BP (mmHg)",
+    kidneyDiseaseLabel: "Kidney Disease History",
+    type1Diabetes: "Type 1",
+    type2Diabetes: "Type 2",
+    yesLabel: "Yes",
+    noLabel: "No",
+    selectOption: "-- Select --"
   },
 
   mr: {
@@ -845,7 +860,22 @@ export const translations = {
     sightThreateningDr: "दृष्टीस धोकादायक DR",
     vsDistrictAvg: "जिल्हा सरासरीच्या तुलनेत",
     villageLevelBreakdown: "गावनिहाय DR दर विश्लेषण",
-    comparativeTalukaTitle: "तालुकानिहाय तुलनात्मक DR विश्लेषण"
+    comparativeTalukaTitle: "तालुकानिहाय तुलनात्मक DR विश्लेषण",
+
+    // Diabetes Report Upload & 8 Structured Parameters
+    uploadDiabetesReport: "रुग्णाचा मधुमेह अहवाल अपलोड करा (स्वयं-भरण)",
+    uploadDiabetesReportHint: "मधुमेह लॅब अहवालाची PDF किंवा फोटो अपलोड करा (वय, मधुमेह प्रकार, कालावधी, HbA1c, उपाशीपोटी साखर, सिस्टोलिक/डायस्टोलिक BP, मूत्रपिंड इतिहास स्वयं भरले जातात; रिक्त रकाने हाताने भरता येतात).",
+    extractingReport: "अहवाल वाचून माहिती भरली जात आहे...",
+    diabetesTypeLabel: "मधुमेह प्रकार",
+    fastingGlucoseLabel: "उपाशीपोटी रक्तातील साखर (mg/dL)",
+    systolicBpLabel: "सिस्टोलिक BP (mmHg)",
+    diastolicBpLabel: "डायस्टोलिक BP (mmHg)",
+    kidneyDiseaseLabel: "मूत्रपिंड आजार इतिहास",
+    type1Diabetes: "टाइप 1",
+    type2Diabetes: "टाइप 2",
+    yesLabel: "होय",
+    noLabel: "नाही",
+    selectOption: "-- निवडा --"
   },
 
   hi: {
@@ -1268,6 +1298,21 @@ export const translations = {
     sightThreateningDr: "दृष्टि-घातक DR",
     vsDistrictAvg: "जिला औसत की तुलना में",
     villageLevelBreakdown: "गांव-स्तरीय DR दर विवरण",
-    comparativeTalukaTitle: "तालुका-वार तुलनात्मक DR विश्लेषण"
+    comparativeTalukaTitle: "तालुका-वार तुलनात्मक DR विश्लेषण",
+
+    // Diabetes Report Upload & 8 Structured Parameters
+    uploadDiabetesReport: "मरीज की मधुमेह रिपोर्ट अपलोड करें (स्वतः भरें)",
+    uploadDiabetesReportHint: "मधुमेह लैब रिपोर्ट की PDF या फोटो अपलोड करें (आयु, मधुमेह प्रकार, अवधि, HbA1c, फास्टिंग ग्लूकोज, सिस्टोलिक/डायस्टोलिक BP, किडनी इतिहास स्वतः भरे जाते हैं; खाली फ़ील्ड मैन्युअल भी भर सकते हैं)।",
+    extractingReport: "रिपोर्ट पढ़ी जा रही है और पैरामीटर निकाले जा रहे हैं...",
+    diabetesTypeLabel: "मधुमेह का प्रकार",
+    fastingGlucoseLabel: "फास्टिंग ब्लड ग्लूकोज (mg/dL)",
+    systolicBpLabel: "सिस्टोलिक BP (mmHg)",
+    diastolicBpLabel: "डायस्टोलिक BP (mmHg)",
+    kidneyDiseaseLabel: "किडनी रोग का इतिहास",
+    type1Diabetes: "टाइप 1",
+    type2Diabetes: "टाइप 2",
+    yesLabel: "हाँ",
+    noLabel: "नहीं",
+    selectOption: "-- चुनें --"
   }
 };
